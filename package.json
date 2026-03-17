@@ -1,0 +1,20 @@
+{
+  "name": "obsidian-docformatter",
+  "version": "0.1.0",
+  "description": "Convert Markdown notes to beautiful DOCX and PDF documents",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+  },
+  "keywords": ["obsidian", "docx", "pdf", "export", "formatter"],
+  "author": "Felipe Ruiz",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^4.0.0",
+    "esbuild": "^0.24.0",
+    "obsidian": "latest",
+    "typescript": "^5.7.0"
+  }
+}

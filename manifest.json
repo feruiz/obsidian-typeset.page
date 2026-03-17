@@ -1,0 +1,10 @@
+{
+  "id": "docformatter",
+  "name": "Doc Formatter",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Convert Markdown notes to beautiful DOCX and PDF documents with professional typography.",
+  "author": "Felipe Ruiz",
+  "authorUrl": "https://docformat.dev",
+  "isDesktopOnly": false
+}
