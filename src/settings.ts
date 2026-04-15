@@ -35,6 +35,7 @@ export class DocFormatterSettingTab extends PluginSettingTab {
           .addOption("vignelli", "Vignelli — Sans-serif, minimalist")
           .addOption("bringhurst", "Bringhurst — Serif, editorial")
           .addOption("carter", "Carter — Serif, digital-first")
+          .addOption("knuth", "Knuth — Sans-serif, technical docs")
           .setValue(this.plugin.settings.template)
           .onChange(async (value) => {
             this.plugin.settings.template = value;
