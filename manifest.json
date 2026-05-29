@@ -6,5 +6,6 @@
   "description": "Convert Markdown notes to beautiful DOCX and PDF documents with professional typography.",
   "author": "Felipe Ruiz",
   "authorUrl": "https://docformat.dev",
-  "isDesktopOnly": false
+  "isDesktopOnly": false,
+  "network": true
 }
