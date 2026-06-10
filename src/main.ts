@@ -490,6 +490,12 @@ class ExportModal extends Modal {
           .addOption("vignelli", "Vignelli")
           .addOption("bringhurst", "Bringhurst")
           .addOption("carter", "Carter")
+          .addOption("knuth", "Knuth")
+          .addOption("tschichold", "Tschichold")
+          .addOption("brockmann", "Brockmann")
+          .addOption("frutiger", "Frutiger")
+          .addOption("spiekermann", "Spiekermann")
+          .addOption("lubalin", "Lubalin")
           .setValue(this.template)
           .onChange((value) => {
             this.template = value;

@@ -38,6 +38,11 @@ export class DocFormatterSettingTab extends PluginSettingTab {
           .addOption("bringhurst", "Bringhurst — Serif, editorial")
           .addOption("carter", "Carter — Serif, digital-first")
           .addOption("knuth", "Knuth — Sans-serif, technical docs")
+          .addOption("tschichold", "Tschichold — Classical book typography")
+          .addOption("brockmann", "Brockmann — Swiss grid, bold & objective")
+          .addOption("frutiger", "Frutiger — Humanist, screen-first reading")
+          .addOption("spiekermann", "Spiekermann — Dense info-design reports")
+          .addOption("lubalin", "Lubalin — Expressive editorial display")
           .setValue(this.plugin.settings.template)
           .onChange(async (value) => {
             this.plugin.settings.template = value;
