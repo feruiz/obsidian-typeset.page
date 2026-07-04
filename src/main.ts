@@ -312,6 +312,7 @@ export default class DocFormatterPlugin extends Plugin {
         template,
         format: "docx",
         apiUrl: this.settings.apiUrl,
+        codeTheme: this.settings.codeTheme,
       });
 
       const ref = await resolveSharingUrl(onedriveUrl, accessToken);
@@ -363,6 +364,7 @@ export default class DocFormatterPlugin extends Plugin {
         template,
         format,
         apiUrl: this.settings.apiUrl,
+        codeTheme: this.settings.codeTheme,
       });
 
       const outputDir = this.settings.outputDir

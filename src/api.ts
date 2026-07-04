@@ -5,6 +5,9 @@ export interface ConvertOptions {
   template: string;
   format: string;
   apiUrl: string;
+  /** Code-block highlight theme ("dracula" | "github" | "none").
+   * A note's frontmatter `code_theme` overrides this. */
+  codeTheme?: string;
 }
 
 export interface LintReport {
@@ -82,6 +85,7 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
       markdown: options.markdown,
       template: options.template,
       format: options.format,
+      code_theme: options.codeTheme,
     }),
     throw: false,
   });

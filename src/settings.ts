@@ -4,6 +4,7 @@ import type DocFormatterPlugin from "./main";
 export interface DocFormatterSettings {
   template: string;
   format: string;
+  codeTheme: string;
   apiUrl: string;
   outputDir: string;
   azureClientId: string;
@@ -12,6 +13,7 @@ export interface DocFormatterSettings {
 export const DEFAULT_SETTINGS: DocFormatterSettings = {
   template: "vignelli",
   format: "docx",
+  codeTheme: "dracula",
   apiUrl: "https://api.docformat.dev",
   outputDir: "",
   azureClientId: "",
@@ -60,6 +62,23 @@ export class DocFormatterSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.format)
           .onChange(async (value) => {
             this.plugin.settings.format = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Code highlight theme")
+      .setDesc(
+        "Syntax highlighting for fenced code blocks. A note's frontmatter code_theme overrides this."
+      )
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("dracula", "Dracula — dark")
+          .addOption("github", "GitHub — light")
+          .addOption("none", "None — plain")
+          .setValue(this.plugin.settings.codeTheme)
+          .onChange(async (value) => {
+            this.plugin.settings.codeTheme = value;
             await this.plugin.saveSettings();
           })
       );
