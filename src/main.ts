@@ -1,5 +1,5 @@
 import { Menu, MenuItem, Notice, Plugin, TAbstractFile, TFile, Modal, App, Setting } from "obsidian";
-import { convert } from "./api";
+import { convert, lintSummary } from "./api";
 import {
   DocFormatterSettings,
   DocFormatterSettingTab,
@@ -381,6 +381,10 @@ export default class DocFormatterPlugin extends Plugin {
 
       notice.hide();
       new Notice(`Exported: ${outputName}`);
+      const summary = lintSummary(result.lint);
+      if (summary) {
+        new Notice(`✓ ${summary}`, 8000);
+      }
     } catch (error) {
       notice.hide();
       const msg = error instanceof Error ? error.message : "Unknown error";
