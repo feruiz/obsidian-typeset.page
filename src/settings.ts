@@ -5,7 +5,6 @@ export interface DocFormatterSettings {
   template: string;
   format: string;
   codeTheme: string;
-  apiUrl: string;
   outputDir: string;
   azureClientId: string;
 }
@@ -14,7 +13,6 @@ export const DEFAULT_SETTINGS: DocFormatterSettings = {
   template: "vignelli",
   format: "docx",
   codeTheme: "dracula",
-  apiUrl: "https://api.docformat.dev",
   outputDir: "",
   azureClientId: "",
 };
@@ -94,20 +92,6 @@ export class DocFormatterSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.outputDir)
           .onChange(async (value) => {
             this.plugin.settings.outputDir = value.trim();
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("API URL")
-      .setDesc("Doc Formatter API endpoint (advanced)")
-      .addText((text) =>
-        text
-          .setPlaceholder(DEFAULT_SETTINGS.apiUrl)
-          .setValue(this.plugin.settings.apiUrl)
-          .onChange(async (value) => {
-            this.plugin.settings.apiUrl =
-              value.trim() || DEFAULT_SETTINGS.apiUrl;
             await this.plugin.saveSettings();
           })
       );

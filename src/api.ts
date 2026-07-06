@@ -1,10 +1,12 @@
 import { requestUrl } from "obsidian";
 
+/** Production Doc Formatter API. Single, fixed endpoint — not user-configurable. */
+const API_BASE_URL = "https://api.typeset.page";
+
 export interface ConvertOptions {
   markdown: string;
   template: string;
   format: string;
-  apiUrl: string;
   /** Code-block highlight theme ("dracula" | "github" | "none").
    * A note's frontmatter `code_theme` overrides this. */
   codeTheme?: string;
@@ -75,7 +77,7 @@ export interface ApiError {
  */
 export async function convert(options: ConvertOptions): Promise<ConvertResult> {
   const response = await requestUrl({
-    url: `${options.apiUrl}/v1/convert`,
+    url: `${API_BASE_URL}/v1/convert`,
     method: "POST",
     headers: {
       "Content-Type": "application/json",

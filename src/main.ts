@@ -311,7 +311,6 @@ export default class DocFormatterPlugin extends Plugin {
         markdown,
         template,
         format: "docx",
-        apiUrl: this.settings.apiUrl,
         codeTheme: this.settings.codeTheme,
       });
 
@@ -363,7 +362,6 @@ export default class DocFormatterPlugin extends Plugin {
         markdown,
         template,
         format,
-        apiUrl: this.settings.apiUrl,
         codeTheme: this.settings.codeTheme,
       });
 
