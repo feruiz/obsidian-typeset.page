@@ -1,0 +1,30 @@
+name: Release
+
+# Tag a version (matching manifest.json, no leading "v") to cut a release:
+#   git tag 0.1.0 && git push origin 0.1.0
+on:
+  push:
+    tags: ['*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - name: Create GitHub release with Obsidian assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes "Obsidian plugin release $TAG. Install by copying main.js + manifest.json into <vault>/.obsidian/plugins/<id>/." \
+            main.js manifest.json versions.json
