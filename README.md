@@ -49,7 +49,7 @@ content: which app made the request, the output format, how long it took, the si
 of the file, whether the note had a title and an author, and how many typographic
 fixes were applied, by kind. If a conversion fails, the technical error message is
 recorded. The server does not record your IP address, file names, or any identifier
-for you or your device.
+for you or your device. These records are deleted automatically after 90 days.
 
 **OneDrive (optional, off by default).** Only if you connect it: the plugin signs
 in to your Microsoft account through `login.microsoftonline.com` and uploads the
@@ -61,6 +61,8 @@ your vault and go only to Microsoft. Typeset Page never receives them.
 no usage tracking, no device or installation identifier.
 
 If you'd rather your notes never leave your device, don't use this plugin.
+
+Full privacy policy: https://typeset.page/privacy
 
 ## Build
 
