@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 
-/** Production Compositor API. Single, fixed endpoint — not user-configurable. */
+/** Production Typeset.page API. Single, fixed endpoint — not user-configurable. */
 const API_BASE_URL = "https://api.typeset.page";
 
 export interface ConvertOptions {
@@ -90,7 +90,7 @@ export class ConvertError extends Error {
 }
 
 /**
- * Call the Compositor API to convert markdown to DOCX/PDF.
+ * Call the Typeset.page API to convert markdown to DOCX/PDF.
  * Uses Obsidian's requestUrl to bypass CORS restrictions on desktop.
  */
 export async function convert(options: ConvertOptions): Promise<ConvertResult> {
