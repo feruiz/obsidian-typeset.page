@@ -1,4 +1,4 @@
-# Compositor
+# Typeset.page
 
 Turn Obsidian notes into well-typeset Word (`.docx`) and PDF documents.
 Product page: https://typeset.page
@@ -28,7 +28,7 @@ Product page: https://typeset.page
 ## Privacy and network use
 
 This plugin needs an internet connection. Documents are not built on your device:
-the plugin sends the note to the Typeset Page API, which builds the document and
+the plugin sends the note to the Typeset.page API, which builds the document and
 sends it back.
 
 **What is sent, and when.** Only when you export a note: the note's full
@@ -65,4 +65,4 @@ npm run build    # typecheck + production bundle → main.js
 ```
 
 Copy `main.js` and `manifest.json` into
-`<vault>/.obsidian/plugins/compositor/` to install manually.
+`<vault>/.obsidian/plugins/typeset-page/` to install manually.
