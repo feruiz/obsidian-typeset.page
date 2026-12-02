@@ -51,3 +51,13 @@ export function getLinkpath(linktext: string): string {
   const hash = linktext.indexOf("#");
   return hash === -1 ? linktext : linktext.slice(0, hash);
 }
+
+/** Obsidian's rule, near enough: one forward slash between parts, none at either end. */
+export function normalizePath(path: string): string {
+  return path.replace(/[\\/]+/g, "/").replace(/^\/|\/$/g, "") || "/";
+}
+
+/** The tests run as the newest Obsidian. */
+export function requireApiVersion(_version: string): boolean {
+  return true;
+}

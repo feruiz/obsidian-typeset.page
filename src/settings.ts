@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting, normalizePath } from "obsidian";
+import { App, PluginSettingTab, Setting, normalizePath, type SettingDefinitionItem } from "obsidian";
 import type DocFormatterPlugin from "./main";
 
 /**
@@ -61,6 +61,47 @@ export function hasLegacyData(stored: Record<string, unknown>): boolean {
   return LEGACY_KEYS.some((key) => key in stored);
 }
 
+/** The template picker's choices (shown only while {@link TEMPLATES_ENABLED} is on). */
+const TEMPLATE_OPTIONS: Record<string, string> = {
+  vignelli: "Vignelli — Sans-serif, minimalist",
+  bringhurst: "Bringhurst — Serif, editorial",
+  carter: "Carter — Serif, digital-first",
+  knuth: "Knuth — Sans-serif, technical docs",
+  tschichold: "Tschichold — Classical book typography",
+  brockmann: "Brockmann — Swiss grid, bold & objective",
+  frutiger: "Frutiger — Humanist, screen-first reading",
+  spiekermann: "Spiekermann — Dense info-design reports",
+  lubalin: "Lubalin — Expressive editorial display",
+  tufte: "Tufte — Editorial report",
+  word: "Word — Standard Word look",
+  acmsmall: "ACM Small — Academic paper",
+};
+
+const FORMAT_OPTIONS: Record<string, string> = { docx: "DOCX (Word)", pdf: "PDF" };
+
+const CODE_THEME_OPTIONS: Record<string, string> = {
+  dracula: "Dracula — dark",
+  github: "GitHub — light",
+  none: "None — plain",
+};
+
+const TEMPLATE_DESC = "Typography template for exported documents";
+const FORMAT_DESC = "Output format for the quick export command";
+const CODE_THEME_DESC =
+  "Syntax highlighting for fenced code blocks. A note's frontmatter code_theme overrides this.";
+const OUTPUT_DIR_DESC = "Where to save exported files. Leave empty to save next to the note.";
+const OUTPUT_DIR_PLACEHOLDER = "Same as note";
+
+/** The output directory as stored: a normalized vault path, or "" for "next to the note". */
+export function outputDirSetting(value: string): string {
+  const dir = value.trim();
+  return dir ? normalizePath(dir) : "";
+}
+
+function isSettingKey(key: string): key is keyof DocFormatterSettings {
+  return Object.keys(DEFAULT_SETTINGS).includes(key);
+}
+
 export class DocFormatterSettingTab extends PluginSettingTab {
   plugin: DocFormatterPlugin;
 
@@ -69,6 +110,50 @@ export class DocFormatterSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
+  /**
+   * The settings for Obsidian 1.13 and later, which renders them from this list and
+   * indexes them for the settings search. Older versions call display() instead.
+   */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const items: SettingDefinitionItem[] = [];
+    if (TEMPLATES_ENABLED) {
+      items.push({
+        name: "Template",
+        desc: TEMPLATE_DESC,
+        control: { type: "dropdown", key: "template", options: TEMPLATE_OPTIONS },
+      });
+    }
+    items.push(
+      {
+        name: "Default format",
+        desc: FORMAT_DESC,
+        control: { type: "dropdown", key: "format", options: FORMAT_OPTIONS },
+      },
+      {
+        name: "Code highlight theme",
+        desc: CODE_THEME_DESC,
+        control: { type: "dropdown", key: "codeTheme", options: CODE_THEME_OPTIONS },
+      },
+      {
+        name: "Output directory",
+        desc: OUTPUT_DIR_DESC,
+        control: { type: "text", key: "outputDir", placeholder: OUTPUT_DIR_PLACEHOLDER },
+      }
+    );
+    return items;
+  }
+
+  /**
+   * Saves a setting changed in the 1.13+ settings. Goes through saveSettings() so
+   * data.json keeps the plugin's other data, which the default would drop.
+   */
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    if (!isSettingKey(key) || typeof value !== "string") return;
+    this.plugin.settings[key] = key === "outputDir" ? outputDirSetting(value) : value;
+    await this.plugin.saveSettings();
+  }
+
+  /** The same settings for Obsidian versions older than 1.13. */
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
@@ -76,21 +161,10 @@ export class DocFormatterSettingTab extends PluginSettingTab {
     if (TEMPLATES_ENABLED) {
       new Setting(containerEl)
         .setName("Template")
-        .setDesc("Typography template for exported documents")
+        .setDesc(TEMPLATE_DESC)
         .addDropdown((dropdown) =>
           dropdown
-            .addOption("vignelli", "Vignelli — Sans-serif, minimalist")
-            .addOption("bringhurst", "Bringhurst — Serif, editorial")
-            .addOption("carter", "Carter — Serif, digital-first")
-            .addOption("knuth", "Knuth — Sans-serif, technical docs")
-            .addOption("tschichold", "Tschichold — Classical book typography")
-            .addOption("brockmann", "Brockmann — Swiss grid, bold & objective")
-            .addOption("frutiger", "Frutiger — Humanist, screen-first reading")
-            .addOption("spiekermann", "Spiekermann — Dense info-design reports")
-            .addOption("lubalin", "Lubalin — Expressive editorial display")
-            .addOption("tufte", "Tufte — Editorial report")
-            .addOption("word", "Word — Standard Word look")
-            .addOption("acmsmall", "ACM Small — Academic paper")
+            .addOptions(TEMPLATE_OPTIONS)
             .setValue(this.plugin.settings.template)
             .onChange(async (value) => {
               this.plugin.settings.template = value;
@@ -101,11 +175,10 @@ export class DocFormatterSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Default format")
-      .setDesc("Output format for the quick export command")
+      .setDesc(FORMAT_DESC)
       .addDropdown((dropdown) =>
         dropdown
-          .addOption("docx", "DOCX (Word)")
-          .addOption("pdf", "PDF")
+          .addOptions(FORMAT_OPTIONS)
           .setValue(this.plugin.settings.format)
           .onChange(async (value) => {
             this.plugin.settings.format = value;
@@ -115,14 +188,10 @@ export class DocFormatterSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Code highlight theme")
-      .setDesc(
-        "Syntax highlighting for fenced code blocks. A note's frontmatter code_theme overrides this."
-      )
+      .setDesc(CODE_THEME_DESC)
       .addDropdown((dropdown) =>
         dropdown
-          .addOption("dracula", "Dracula — dark")
-          .addOption("github", "GitHub — light")
-          .addOption("none", "None — plain")
+          .addOptions(CODE_THEME_OPTIONS)
           .setValue(this.plugin.settings.codeTheme)
           .onChange(async (value) => {
             this.plugin.settings.codeTheme = value;
@@ -132,16 +201,13 @@ export class DocFormatterSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Output directory")
-      .setDesc(
-        "Where to save exported files. Leave empty to save next to the note."
-      )
+      .setDesc(OUTPUT_DIR_DESC)
       .addText((text) =>
         text
-          .setPlaceholder("Same as note")
+          .setPlaceholder(OUTPUT_DIR_PLACEHOLDER)
           .setValue(this.plugin.settings.outputDir)
           .onChange(async (value) => {
-            const dir = value.trim();
-            this.plugin.settings.outputDir = dir ? normalizePath(dir) : "";
+            this.plugin.settings.outputDir = outputDirSetting(value);
             await this.plugin.saveSettings();
           })
       );

@@ -8,6 +8,11 @@ on:
 
 permissions:
   contents: write
+  # Artifact attestations: id-token mints the Sigstore signing identity,
+  # attestations stores the attestation, artifact-metadata its storage record.
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   release:
@@ -19,6 +24,16 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run build
+      # Signed provenance for what Obsidian downloads, so anyone can check the
+      # release files were built here from this tag:
+      #   gh attestation verify main.js --repo feruiz/obsidian-compositor
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+      # Only main.js, manifest.json and styles.css are downloaded by Obsidian;
+      # versions.json is read from the repo, not the release.
       - name: Create GitHub release with Obsidian assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -27,4 +42,4 @@ jobs:
           gh release create "$TAG" \
             --title "$TAG" \
             --notes "Obsidian plugin release $TAG. Install by copying main.js + manifest.json into <vault>/.obsidian/plugins/<id>/." \
-            main.js manifest.json versions.json
+            main.js manifest.json
