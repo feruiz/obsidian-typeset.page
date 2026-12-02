@@ -6,9 +6,9 @@ Product page: https://typeset.page
 ## What it does
 
 - Commands: **Export current note** (in your default format), **Export as DOCX**,
-  **Export as PDF**, **Export with options...** and **Sync to OneDrive**.
+  **Export as PDF** and **Export with options...**.
 - Right-click menu of Markdown files: **Export as DOCX**, **Export as PDF** and
-  **Export with options...**, plus **Sync to OneDrive** on notes set up for it.
+  **Export with options...**.
 - Typesets headings with real Word styles (so the navigation pane and automatic
   table of contents work), tables, quotes, callouts, syntax-highlighted code, LaTeX
   math and Mermaid charts (bar, line and pie).
@@ -24,10 +24,6 @@ Product page: https://typeset.page
 - **Code highlight theme**: Dracula, GitHub or none. A note's `code_theme`
   frontmatter overrides it.
 - **Output directory**: where to save exports. Empty means next to the note.
-- **OneDrive sync** (optional): **Azure Client ID** and a **Connect OneDrive**
-  button. Add `onedrive_url` to a note's frontmatter to keep a Word copy of that
-  note in OneDrive. You need your own Azure app registration with redirect URI
-  `obsidian://oauth-callback` and the `Files.ReadWrite offline_access` scope.
 
 ## Privacy and network use
 
@@ -35,7 +31,7 @@ This plugin needs an internet connection. Documents are not built on your device
 the plugin sends the note to the Typeset Page API, which builds the document and
 sends it back.
 
-**What is sent, and when.** Only when you export or sync a note: the note's full
+**What is sent, and when.** Only when you export a note: the note's full
 text, including its properties (frontmatter), and the image files embedded in it
 (PNG, JPEG, GIF, SVG, WebP, BMP and AVIF), to `https://api.typeset.page` (hosted on
 Amazon Web Services). Embedded notes, PDFs and other attachments are not sent, and
@@ -52,12 +48,6 @@ of the file, whether the note had a title and an author, and how many typographi
 fixes were applied, by kind. If a conversion fails, the technical error message is
 recorded. The server does not record your IP address, file names, or any identifier
 for you or your device. These records are deleted automatically after 90 days.
-
-**OneDrive (optional, off by default).** Only if you connect it: the plugin signs
-in to your Microsoft account through `login.microsoftonline.com` and uploads the
-`.docx` to the OneDrive file named in the note's `onedrive_url`, through
-`graph.microsoft.com`. The sign-in tokens are stored in the plugin's data inside
-your vault and go only to Microsoft. Typeset Page never receives them.
 
 **No telemetry in the plugin.** The plugin itself collects nothing: no analytics,
 no usage tracking, no device or installation identifier.

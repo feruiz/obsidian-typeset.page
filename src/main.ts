@@ -1,5 +1,5 @@
 import { Menu, MenuItem, Notice, Plugin, TAbstractFile, TFile, TFolder, Modal, App, Setting, normalizePath, getLinkpath } from "obsidian";
-import { convert, lintSummary } from "./api";
+import { convert, ConvertError, lintSummary } from "./api";
 import { isImageExtension, mimeForExtension, parseMarkdownImageDest } from "./images";
 import {
   DocFormatterSettings,
@@ -7,41 +7,9 @@ import {
   DEFAULT_SETTINGS,
   TEMPLATES_ENABLED,
   effectiveTemplate,
+  hasLegacyData,
+  loadSettings,
 } from "./settings";
-import {
-  OneDriveTokens,
-  AuthError,
-  generatePKCE,
-  generateState,
-  buildAuthUrl,
-  exchangeCodeForTokens,
-  refreshOneDriveTokens,
-} from "./auth";
-import { resolveSharingUrl, uploadDocx } from "./onedrive";
-
-/** What `data.json` holds: the settings, the OneDrive tokens and the export mtimes. */
-type StoredData = Partial<DocFormatterSettings> & {
-  _oneDriveTokens?: unknown;
-  _exports?: unknown;
-};
-
-interface PendingAuth {
-  verifier: string;
-  state: string;
-  resolve: () => void;
-  reject: (err: Error) => void;
-}
-
-function isValidTokens(value: unknown): value is OneDriveTokens {
-  if (!value || typeof value !== "object") return false;
-  const t = value as Record<string, unknown>;
-  return (
-    typeof t.accessToken === "string" &&
-    typeof t.refreshToken === "string" &&
-    typeof t.expiresAt === "number" &&
-    typeof t.tenantId === "string"
-  );
-}
 
 /** How many exported files we remember (oldest dropped first). */
 const MAX_EXPORT_RECORDS = 200;
@@ -73,56 +41,17 @@ function withCopyNumber(name: string, n: number): string {
 
 export default class DocFormatterPlugin extends Plugin {
   settings: DocFormatterSettings = DEFAULT_SETTINGS;
-  private oneDriveTokens: OneDriveTokens | null = null;
-  private pendingAuth: PendingAuth | null = null;
   /** Files this plugin wrote, so a re-export can overwrite them without asking. */
   private exportedMtimes: Record<string, number> = {};
   /** Notes with an export running (ignore a second click). */
   private exporting = new Set<string>();
 
   async onload() {
-    const stored = ((await this.loadData()) as StoredData | null) || {};
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, stored);
-    const raw = stored._oneDriveTokens;
-    this.oneDriveTokens = isValidTokens(raw) ? raw : null;
+    const stored = ((await this.loadData()) as Record<string, unknown> | null) || {};
+    this.settings = loadSettings(stored);
     this.exportedMtimes = parseExportedMtimes(stored._exports);
-
-    // Handle OAuth callback from browser
-    this.registerObsidianProtocolHandler(
-      "oauth-callback",
-      async (params) => {
-        const code = params.code as string | undefined;
-        const returnedState = params.state as string | undefined;
-
-        if (!code || !this.pendingAuth) {
-          new Notice("OneDrive auth: unexpected callback");
-          return;
-        }
-
-        if (returnedState !== this.pendingAuth.state) {
-          this.pendingAuth.reject(new Error("State mismatch — possible CSRF"));
-          this.pendingAuth = null;
-          return;
-        }
-
-        const { verifier, resolve, reject } = this.pendingAuth;
-        this.pendingAuth = null;
-
-        try {
-          const tokens = await exchangeCodeForTokens(
-            code,
-            verifier,
-            this.settings.azureClientId,
-            "common"
-          );
-          await this.persistOneDriveTokens(tokens);
-          new Notice("OneDrive connected ✓");
-          resolve();
-        } catch (err) {
-          reject(err instanceof Error ? err : new Error("Auth failed"));
-        }
-      }
-    );
+    // Rewriting data.json drops what the removed OneDrive sync left there (a sign-in token).
+    if (hasLegacyData(stored)) await this.saveSettings();
 
     this.addCommand({
       id: "export-note",
@@ -168,17 +97,6 @@ export default class DocFormatterPlugin extends Plugin {
       },
     });
 
-    this.addCommand({
-      id: "sync-onedrive",
-      name: "Sync to OneDrive",
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== "md") return false;
-        if (!checking) void this.syncFile(file);
-        return true;
-      },
-    });
-
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
         if (!(file instanceof TFile) || file.extension !== "md") return;
@@ -205,16 +123,6 @@ export default class DocFormatterPlugin extends Plugin {
             .setIcon("settings")
             .onClick(() => new ExportModal(this.app, this, file).open());
         });
-
-        const cache = this.app.metadataCache.getFileCache(file);
-        if (cache?.frontmatter?.onedrive_url) {
-          menu.addItem((item: MenuItem) => {
-            item
-              .setTitle("Sync to OneDrive")
-              .setIcon("cloud-upload")
-              .onClick(() => this.syncFile(file));
-          });
-        }
       })
     );
 
@@ -224,7 +132,6 @@ export default class DocFormatterPlugin extends Plugin {
   async saveSettings() {
     await this.saveData({
       ...this.settings,
-      _oneDriveTokens: this.oneDriveTokens,
       _exports: this.exportedMtimes,
     });
   }
@@ -247,159 +154,6 @@ export default class DocFormatterPlugin extends Plugin {
       if (!this.app.vault.getAbstractFileByPath(path)) return path;
     }
     throw new Error(`no free file name for ${name}`);
-  }
-
-  // --- OneDrive auth ---
-
-  isOneDriveConnected(): boolean {
-    return this.oneDriveTokens !== null;
-  }
-
-  async connectOneDrive(): Promise<void> {
-    if (!this.settings.azureClientId) {
-      throw new Error("Azure Client ID not configured");
-    }
-
-    // Reject any in-flight auth before starting a new one
-    if (this.pendingAuth) {
-      this.pendingAuth.reject(new Error("Superseded by new auth attempt"));
-      this.pendingAuth = null;
-    }
-
-    const pkce = await generatePKCE();
-    const state = generateState();
-    const authUrl = buildAuthUrl(
-      this.settings.azureClientId,
-      "common",
-      pkce.challenge,
-      state
-    );
-
-    return new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        this.pendingAuth = null;
-        reject(new Error("Auth timeout (5 minutes)"));
-      }, 300_000);
-
-      this.pendingAuth = {
-        verifier: pkce.verifier,
-        state,
-        resolve: () => {
-          window.clearTimeout(timeout);
-          resolve();
-        },
-        reject: (err) => {
-          window.clearTimeout(timeout);
-          reject(err);
-        },
-      };
-
-      window.open(authUrl);
-    });
-  }
-
-  async disconnectOneDrive(): Promise<void> {
-    this.oneDriveTokens = null;
-    await this.saveSettings();
-    new Notice("OneDrive disconnected");
-  }
-
-  private async getAccessToken(): Promise<string | null> {
-    if (!this.oneDriveTokens) return null;
-
-    // Refresh if token expires within 5 minutes
-    if (Date.now() > this.oneDriveTokens.expiresAt - 5 * 60 * 1000) {
-      try {
-        const refreshed = await refreshOneDriveTokens(
-          this.oneDriveTokens,
-          this.settings.azureClientId
-        );
-        await this.persistOneDriveTokens(refreshed);
-      } catch (err) {
-        if (err instanceof AuthError) {
-          // Token truly revoked by the server — clear and require re-auth
-          await this.persistOneDriveTokens(null);
-        }
-        // Transient network/server error — keep tokens, caller will show an error
-        return null;
-      }
-    }
-
-    return this.oneDriveTokens?.accessToken || null;
-  }
-
-  private async persistOneDriveTokens(
-    tokens: OneDriveTokens | null
-  ): Promise<void> {
-    this.oneDriveTokens = tokens;
-    await this.saveSettings();
-  }
-
-  // --- Sync ---
-
-  async syncFile(file: TFile) {
-    if (file.extension !== "md") {
-      new Notice("Not a Markdown file");
-      return;
-    }
-
-    const cache = this.app.metadataCache.getFileCache(file);
-    const onedriveUrl = cache?.frontmatter?.onedrive_url as string | undefined;
-
-    if (!onedriveUrl) {
-      new Notice("Add onedrive_url to the note's frontmatter to sync");
-      return;
-    }
-
-    if (!this.settings.azureClientId) {
-      new Notice("Configure Azure Client ID in Compositor settings");
-      return;
-    }
-
-    if (!this.oneDriveTokens) {
-      new Notice("Connect OneDrive first in Compositor settings");
-      return;
-    }
-
-    const accessToken = await this.getAccessToken();
-    if (!accessToken) {
-      if (this.oneDriveTokens) {
-        new Notice("Failed to refresh OneDrive token, please try again");
-      } else {
-        new Notice("OneDrive disconnected — reconnect in Compositor settings");
-      }
-      return;
-    }
-
-    const notice = new Notice("Syncing to OneDrive…", 0);
-
-    try {
-      let markdown = await this.app.vault.read(file);
-      markdown = await this.embedImages(markdown, file.path);
-
-      const template = effectiveTemplate(
-        (cache?.frontmatter?.template as string | undefined) ||
-          this.settings.template
-      );
-
-      const result = await convert({
-        markdown,
-        template,
-        format: "docx",
-        codeTheme: this.settings.codeTheme,
-      });
-
-      const ref = await resolveSharingUrl(onedriveUrl, accessToken);
-      await uploadDocx(ref, result.data, accessToken);
-
-      notice.hide();
-      new Notice("✓ Synced to OneDrive");
-    } catch (error) {
-      notice.hide();
-      const msg = error instanceof Error ? error.message : "Unknown error";
-      new Notice(`✗ Sync failed: ${msg}`);
-      console.error("Compositor sync error:", error);
-    }
   }
 
   // --- Export ---
@@ -504,7 +258,9 @@ export default class DocFormatterPlugin extends Plugin {
     } catch (error) {
       notice.hide();
       const msg = error instanceof Error ? error.message : "Unknown error";
-      new Notice(`Export failed: ${msg}`);
+      // With an error code, keep the notice up long enough to copy or screenshot it.
+      const withCode = error instanceof ConvertError && error.requestId !== undefined;
+      new Notice(`Export failed: ${msg}`, withCode ? 20_000 : undefined);
       console.error("Compositor export error:", error);
     }
   }

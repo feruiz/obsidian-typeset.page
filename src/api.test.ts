@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestUrl, type RequestUrlParam } from "obsidian";
-import { convert, lintSummary } from "./api";
+import { convert, ConvertError, lintSummary } from "./api";
 
 const mockRequest = vi.mocked(requestUrl);
 
@@ -72,6 +72,23 @@ describe("convert", () => {
   it("surfaces the API's error message", async () => {
     mockRequest.mockResolvedValueOnce(response(413, { error: "x", message: "m" }));
     await expect(convert(options)).rejects.toThrow("m");
+  });
+
+  it("adds the request id as an error code when the API sends one", async () => {
+    mockRequest.mockResolvedValueOnce(
+      response(500, { error: "conversion_failed", message: "We could not convert this document.", request_id: "abc-123" })
+    );
+    const err = await convert(options).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConvertError);
+    expect((err as ConvertError).requestId).toBe("abc-123");
+    expect((err as ConvertError).message).toBe("We could not convert this document. Error code: abc-123");
+  });
+
+  it("leaves the message alone when there is no request id", async () => {
+    mockRequest.mockResolvedValueOnce(response(400, { error: "document_too_complex", message: "Too deep." }));
+    const err = await convert(options).catch((e: unknown) => e);
+    expect((err as ConvertError).requestId).toBeUndefined();
+    expect((err as ConvertError).message).toBe("Too deep.");
   });
 
   it("falls back to the status when the error body is not JSON", async () => {

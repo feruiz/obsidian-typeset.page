@@ -27,7 +27,6 @@ export interface DocFormatterSettings {
   format: string;
   codeTheme: string;
   outputDir: string;
-  azureClientId: string;
 }
 
 export const DEFAULT_SETTINGS: DocFormatterSettings = {
@@ -35,8 +34,32 @@ export const DEFAULT_SETTINGS: DocFormatterSettings = {
   format: "docx",
   codeTheme: "dracula",
   outputDir: "",
-  azureClientId: "",
 };
+
+/**
+ * Keys older versions wrote to `data.json` that nothing reads any more: the removed
+ * OneDrive sync's Azure client ID and its sign-in tokens.
+ */
+const LEGACY_KEYS = ["azureClientId", "_oneDriveTokens"];
+
+/**
+ * The settings in `data.json`: each known setting that holds a string, the default
+ * otherwise. Other keys (the plugin's own bookkeeping, leftovers from removed
+ * features) stay out, so saving the settings doesn't write them back.
+ */
+export function loadSettings(stored: Record<string, unknown>): DocFormatterSettings {
+  const settings = { ...DEFAULT_SETTINGS };
+  for (const key of Object.keys(settings) as (keyof DocFormatterSettings)[]) {
+    const value = stored[key];
+    if (typeof value === "string") settings[key] = value;
+  }
+  return settings;
+}
+
+/** Whether `data.json` still holds data from a removed feature. */
+export function hasLegacyData(stored: Record<string, unknown>): boolean {
+  return LEGACY_KEYS.some((key) => key in stored);
+}
 
 export class DocFormatterSettingTab extends PluginSettingTab {
   plugin: DocFormatterPlugin;
@@ -122,70 +145,5 @@ export class DocFormatterSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
-
-    // --- OneDrive section ---
-    new Setting(containerEl).setName("OneDrive sync").setHeading();
-    containerEl.createEl("p", {
-      text: 'Add onedrive_url to a note\'s frontmatter to enable syncing that note to a Word file on OneDrive. Requires an Azure App Registration with redirect URI "obsidian://oauth-callback" and scope "Files.ReadWrite offline_access".',
-      cls: "setting-item-description",
-    });
-
-    new Setting(containerEl)
-      .setName("Azure client ID")
-      .setDesc(
-        "Client ID from your Azure App Registration (public client / native)"
-      )
-      .addText((text) =>
-        text
-          .setPlaceholder("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
-          .setValue(this.plugin.settings.azureClientId)
-          .onChange(async (value) => {
-            this.plugin.settings.azureClientId = value.trim();
-            await this.plugin.saveSettings();
-          })
-      );
-
-    const isConnected = this.plugin.isOneDriveConnected();
-
-    containerEl.createEl("p", {
-      text: isConnected
-        ? "Status: Connected ✓"
-        : "Status: Not connected",
-      cls: "setting-item-description",
-    });
-
-    const connectSetting = new Setting(containerEl).setName(
-      isConnected ? "OneDrive account" : "Connect account"
-    );
-
-    if (isConnected) {
-      connectSetting.addButton((btn) =>
-        btn
-          .setButtonText("Disconnect")
-          .setWarning()
-          .onClick(async () => {
-            await this.plugin.disconnectOneDrive();
-            this.display();
-          })
-      );
-    } else {
-      connectSetting.addButton((btn) => {
-        btn
-          .setButtonText("Connect OneDrive")
-          .setCta()
-          .setDisabled(!this.plugin.settings.azureClientId)
-          .onClick(async () => {
-            btn.setDisabled(true);
-            btn.setButtonText("Waiting for browser…");
-            try {
-              await this.plugin.connectOneDrive();
-              this.display();
-            } catch {
-              this.display();
-            }
-          });
-        return btn;
-      });
-    }
   }
 }

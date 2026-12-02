@@ -74,6 +74,19 @@ function parseLintHeader(headers: Record<string, string>): LintReport | null {
 export interface ApiError {
   error: string;
   message: string;
+  /** Sent on server-side failures. It finds the call's log line and identifies the call, not the person. */
+  request_id?: string;
+}
+
+/** A failed conversion. `requestId` is the code support needs to find the failure in the logs. */
+export class ConvertError extends Error {
+  constructor(
+    message: string,
+    readonly requestId?: string
+  ) {
+    super(requestId ? `${message} Error code: ${requestId}` : message);
+    this.name = "ConvertError";
+  }
 }
 
 /**
@@ -107,7 +120,8 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
         message: `Server returned status ${response.status}`,
       };
     }
-    throw new Error(apiError.message);
+    const requestId = typeof apiError.request_id === "string" ? apiError.request_id : undefined;
+    throw new ConvertError(apiError.message, requestId);
   }
 
   return {
