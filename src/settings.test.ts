@@ -31,9 +31,10 @@ describe("loadSettings", () => {
   });
 
   // Saving writes `...settings`: a leftover key copied in here would be written back forever.
-  it("leaves out the removed OneDrive data and the export bookkeeping", () => {
+  it("leaves out the removed OneDrive and template data and the export bookkeeping", () => {
     const settings = loadSettings({
       format: "pdf",
+      template: "old",
       azureClientId: "client",
       _oneDriveTokens: { accessToken: "a", refreshToken: "r", expiresAt: 0, tenantId: "t" },
       _exports: { "a.docx": 1 },
@@ -46,6 +47,10 @@ describe("hasLegacyData", () => {
   it("spots what the OneDrive sync left in data.json", () => {
     expect(hasLegacyData({ azureClientId: "" })).toBe(true);
     expect(hasLegacyData({ _oneDriveTokens: null })).toBe(true);
+  });
+
+  it("spots the template setting older versions saved", () => {
+    expect(hasLegacyData({ ...DEFAULT_SETTINGS, template: "old" })).toBe(true);
   });
 
   it("is false for current data", () => {
@@ -64,7 +69,7 @@ describe("outputDirSetting", () => {
 });
 
 describe("settings for Obsidian 1.13+", () => {
-  it("lists a control for each setting, and the template only while templates are on", () => {
+  it("lists a control for each setting", () => {
     const keys = settingTab()
       .tab.getSettingDefinitions()
       .map((item) => (item as SettingDefinition).control?.key);

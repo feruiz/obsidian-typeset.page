@@ -1,36 +1,13 @@
 import { App, PluginSettingTab, Setting, normalizePath, type SettingDefinitionItem } from "obsidian";
 import type DocFormatterPlugin from "./main";
 
-/**
- * Feature flag: whether the typography-template picker is exposed.
- *
- * While `false`, the template UI is hidden and the server ignores the requested
- * template: every export comes out in {@link LOCKED_TEMPLATE}. Flip to `true` (here and
- * in core/src/templates/mod.rs) to bring the picker back.
- */
-export const TEMPLATES_ENABLED = false;
-
-/**
- * The template the server actually renders with while {@link TEMPLATES_ENABLED} is off:
- * the API ignores the request's `template` field and uses this one. Mirrors
- * `LOCKED_TEMPLATE` in core/src/templates/mod.rs — change both together.
- */
-export const LOCKED_TEMPLATE = "tufte";
-
-/** The template an export should use, applying {@link TEMPLATES_ENABLED}. */
-export function effectiveTemplate(requested: string): string {
-  return TEMPLATES_ENABLED ? requested : LOCKED_TEMPLATE;
-}
-
 export interface DocFormatterSettings {
-  template: string;
   format: string;
   codeTheme: string;
   outputDir: string;
 }
 
 export const DEFAULT_SETTINGS: DocFormatterSettings = {
-  template: LOCKED_TEMPLATE,
   format: "docx",
   codeTheme: "dracula",
   outputDir: "",
@@ -38,9 +15,10 @@ export const DEFAULT_SETTINGS: DocFormatterSettings = {
 
 /**
  * Keys older versions wrote to `data.json` that nothing reads any more: the removed
- * OneDrive sync's Azure client ID and its sign-in tokens.
+ * OneDrive sync's Azure client ID and its sign-in tokens, and the removed template
+ * setting (the server decides the document's look).
  */
-const LEGACY_KEYS = ["azureClientId", "_oneDriveTokens"];
+const LEGACY_KEYS = ["azureClientId", "_oneDriveTokens", "template"];
 
 /**
  * The settings in `data.json`: each known setting that holds a string, the default
@@ -61,22 +39,6 @@ export function hasLegacyData(stored: Record<string, unknown>): boolean {
   return LEGACY_KEYS.some((key) => key in stored);
 }
 
-/** The template picker's choices (shown only while {@link TEMPLATES_ENABLED} is on). */
-const TEMPLATE_OPTIONS: Record<string, string> = {
-  vignelli: "Vignelli — Sans-serif, minimalist",
-  bringhurst: "Bringhurst — Serif, editorial",
-  carter: "Carter — Serif, digital-first",
-  knuth: "Knuth — Sans-serif, technical docs",
-  tschichold: "Tschichold — Classical book typography",
-  brockmann: "Brockmann — Swiss grid, bold & objective",
-  frutiger: "Frutiger — Humanist, screen-first reading",
-  spiekermann: "Spiekermann — Dense info-design reports",
-  lubalin: "Lubalin — Expressive editorial display",
-  tufte: "Tufte — Editorial report",
-  word: "Word — Standard Word look",
-  acmsmall: "ACM Small — Academic paper",
-};
-
 const FORMAT_OPTIONS: Record<string, string> = { docx: "DOCX (Word)", pdf: "PDF" };
 
 const CODE_THEME_OPTIONS: Record<string, string> = {
@@ -85,7 +47,6 @@ const CODE_THEME_OPTIONS: Record<string, string> = {
   none: "None — plain",
 };
 
-const TEMPLATE_DESC = "Typography template for exported documents";
 const FORMAT_DESC = "Output format for the quick export command";
 const CODE_THEME_DESC =
   "Syntax highlighting for fenced code blocks. A note's frontmatter code_theme overrides this.";
@@ -115,15 +76,7 @@ export class DocFormatterSettingTab extends PluginSettingTab {
    * indexes them for the settings search. Older versions call display() instead.
    */
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const items: SettingDefinitionItem[] = [];
-    if (TEMPLATES_ENABLED) {
-      items.push({
-        name: "Template",
-        desc: TEMPLATE_DESC,
-        control: { type: "dropdown", key: "template", options: TEMPLATE_OPTIONS },
-      });
-    }
-    items.push(
+    return [
       {
         name: "Default format",
         desc: FORMAT_DESC,
@@ -138,9 +91,8 @@ export class DocFormatterSettingTab extends PluginSettingTab {
         name: "Output directory",
         desc: OUTPUT_DIR_DESC,
         control: { type: "text", key: "outputDir", placeholder: OUTPUT_DIR_PLACEHOLDER },
-      }
-    );
-    return items;
+      },
+    ];
   }
 
   /**
@@ -157,21 +109,6 @@ export class DocFormatterSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-
-    if (TEMPLATES_ENABLED) {
-      new Setting(containerEl)
-        .setName("Template")
-        .setDesc(TEMPLATE_DESC)
-        .addDropdown((dropdown) =>
-          dropdown
-            .addOptions(TEMPLATE_OPTIONS)
-            .setValue(this.plugin.settings.template)
-            .onChange(async (value) => {
-              this.plugin.settings.template = value;
-              await this.plugin.saveSettings();
-            })
-        );
-    }
 
     new Setting(containerEl)
       .setName("Default format")

@@ -17,7 +17,7 @@ function response(status: number, body: unknown, headers: Record<string, string>
   return { status, headers, text, json, arrayBuffer: bytes.buffer.slice(0) };
 }
 
-const options = { markdown: "# Oi", template: "tufte", format: "docx", codeTheme: "github" };
+const options = { markdown: "# Oi", format: "docx", codeTheme: "github" };
 
 afterEach(() => mockRequest.mockReset());
 
@@ -96,10 +96,10 @@ describe("convert", () => {
     await expect(convert(options)).rejects.toThrow("Server returned status 502");
   });
 
-  it("sends markdown, format and code theme", async () => {
+  it("sends markdown, format and code theme, and no template", async () => {
     mockRequest.mockResolvedValueOnce(response(200, "bytes"));
     await convert(options);
     const sent = JSON.parse((mockRequest.mock.calls[0][0] as RequestUrlParam).body as string);
-    expect(sent).toMatchObject({ markdown: "# Oi", format: "docx", code_theme: "github" });
+    expect(sent).toEqual({ markdown: "# Oi", format: "docx", code_theme: "github" });
   });
 });

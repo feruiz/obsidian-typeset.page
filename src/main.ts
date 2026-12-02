@@ -5,8 +5,6 @@ import {
   DocFormatterSettings,
   DocFormatterSettingTab,
   DEFAULT_SETTINGS,
-  TEMPLATES_ENABLED,
-  effectiveTemplate,
   hasLegacyData,
   loadSettings,
 } from "./settings";
@@ -50,7 +48,7 @@ export default class DocFormatterPlugin extends Plugin {
     const stored = ((await this.loadData()) as Record<string, unknown> | null) || {};
     this.settings = loadSettings(stored);
     this.exportedMtimes = parseExportedMtimes(stored._exports);
-    // Rewriting data.json drops what the removed OneDrive sync left there (a sign-in token).
+    // Rewriting data.json drops what removed features left there (such as a OneDrive sign-in token).
     if (hasLegacyData(stored)) await this.saveSettings();
 
     this.addCommand({
@@ -158,10 +156,7 @@ export default class DocFormatterPlugin extends Plugin {
 
   // --- Export ---
 
-  async exportFile(
-    file: TFile,
-    overrides?: Partial<{ template: string; format: string }>
-  ) {
+  async exportFile(file: TFile, overrides?: Partial<{ format: string }>) {
     if (this.exporting.has(file.path)) {
       new Notice("Export already in progress");
       return;
@@ -174,18 +169,12 @@ export default class DocFormatterPlugin extends Plugin {
     }
   }
 
-  private async runExport(
-    file: TFile,
-    overrides?: Partial<{ template: string; format: string }>
-  ) {
+  private async runExport(file: TFile, overrides?: Partial<{ format: string }>) {
     if (file.extension !== "md") {
       new Notice("Not a Markdown file");
       return;
     }
 
-    const template = effectiveTemplate(
-      overrides?.template || this.settings.template
-    );
     const format = overrides?.format || this.settings.format;
 
     const notice = new Notice(`Exporting as ${format.toUpperCase()}...`, 0);
@@ -196,7 +185,6 @@ export default class DocFormatterPlugin extends Plugin {
 
       const result = await convert({
         markdown,
-        template,
         format,
         codeTheme: this.settings.codeTheme,
       });
@@ -204,9 +192,7 @@ export default class DocFormatterPlugin extends Plugin {
       // A note at the vault root has parent path "/": treat it as "".
       const dir = vaultDir(this.settings.outputDir || file.parent?.path || "");
 
-      const outputName = TEMPLATES_ENABLED
-        ? `${file.basename}_${template}.${format}`
-        : `${file.basename}.${format}`;
+      const outputName = `${file.basename}.${format}`;
       const outputPath = normalizePath(dir ? `${dir}/${outputName}` : outputName);
 
       if (dir) {
@@ -398,14 +384,12 @@ class OverwriteModal extends Modal {
 class ExportModal extends Modal {
   plugin: DocFormatterPlugin;
   file: TFile;
-  template: string;
   format: string;
 
   constructor(app: App, plugin: DocFormatterPlugin, file: TFile) {
     super(app);
     this.plugin = plugin;
     this.file = file;
-    this.template = plugin.settings.template;
     this.format = plugin.settings.format;
   }
 
@@ -416,30 +400,6 @@ class ExportModal extends Modal {
       text: this.file.basename,
       cls: "setting-item-description",
     });
-
-    if (TEMPLATES_ENABLED) {
-      new Setting(contentEl)
-        .setName("Template")
-        .addDropdown((dropdown) =>
-          dropdown
-            .addOption("vignelli", "Vignelli")
-            .addOption("bringhurst", "Bringhurst")
-            .addOption("carter", "Carter")
-            .addOption("knuth", "Knuth")
-            .addOption("tschichold", "Tschichold")
-            .addOption("brockmann", "Brockmann")
-            .addOption("frutiger", "Frutiger")
-            .addOption("spiekermann", "Spiekermann")
-            .addOption("lubalin", "Lubalin")
-            .addOption("tufte", "Tufte")
-            .addOption("word", "Word")
-            .addOption("acmsmall", "ACM Small")
-            .setValue(this.template)
-            .onChange((value) => {
-              this.template = value;
-            })
-        );
-    }
 
     new Setting(contentEl)
       .setName("Format")
@@ -459,10 +419,7 @@ class ExportModal extends Modal {
         .setCta()
         .onClick(() => {
           this.close();
-          void this.plugin.exportFile(this.file, {
-            template: this.template,
-            format: this.format,
-          });
+          void this.plugin.exportFile(this.file, { format: this.format });
         })
     );
   }

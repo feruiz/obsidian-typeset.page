@@ -3,9 +3,9 @@ import { requestUrl } from "obsidian";
 /** Production Typeset.page API. Single, fixed endpoint — not user-configurable. */
 const API_BASE_URL = "https://api.typeset.page";
 
+/** What an export sends. The server decides the document's look. */
 export interface ConvertOptions {
   markdown: string;
-  template: string;
   format: string;
   /** Code-block highlight theme ("dracula" | "github" | "none").
    * A note's frontmatter `code_theme` overrides this. */
@@ -103,7 +103,6 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
     },
     body: JSON.stringify({
       markdown: options.markdown,
-      template: options.template,
       format: options.format,
       code_theme: options.codeTheme,
     }),
