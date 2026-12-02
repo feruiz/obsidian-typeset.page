@@ -18,11 +18,4 @@ export default defineConfig([
       parserOptions: { projectService: { allowDefaultProject: ["eslint.config.*"] } },
     },
   },
-  {
-    // Downgraded, not disabled: the fix is to drop `builtin-modules` for
-    // `builtinModules` from "node:module" in esbuild.config.mjs (a build-script
-    // change, kept out of the review-guidelines pass).
-    files: ["package.json"],
-    rules: { "depend/ban-dependencies": "warn" },
-  },
 ]);

@@ -1,4 +1,4 @@
-import { Menu, MenuItem, Notice, Plugin, TAbstractFile, TFile, TFolder, Modal, App, Setting, normalizePath, getLinkpath } from "obsidian";
+import { Menu, MenuItem, Notice, Plugin, TAbstractFile, TFile, TFolder, Modal, App, Setting, normalizePath, getLinkpath, requireApiVersion } from "obsidian";
 import { convert, ConvertError, lintSummary } from "./api";
 import { isImageExtension, mimeForExtension, parseMarkdownImageDest } from "./images";
 import {
@@ -365,12 +365,13 @@ class OverwriteModal extends Modal {
       text: `"${this.fileName}" already exists and was not created by the last export.`,
     });
     new Setting(contentEl)
-      .addButton((btn) =>
-        btn
-          .setButtonText("Overwrite")
-          .setWarning()
-          .onClick(() => this.pick("overwrite"))
-      )
+      .addButton((btn) => {
+        btn.setButtonText("Overwrite").onClick(() => this.pick("overwrite"));
+        // setDestructive arrived in 1.13 and replaced setWarning; older versions get
+        // the same red button from the class setWarning used to add.
+        if (requireApiVersion("1.13.0")) btn.setDestructive();
+        else btn.buttonEl.addClass("mod-warning");
+      })
       .addButton((btn) =>
         btn
           .setButtonText("Keep both")
