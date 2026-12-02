@@ -261,7 +261,7 @@ export default class DocFormatterPlugin extends Plugin {
       // With an error code, keep the notice up long enough to copy or screenshot it.
       const withCode = error instanceof ConvertError && error.requestId !== undefined;
       new Notice(`Export failed: ${msg}`, withCode ? 20_000 : undefined);
-      console.error("Compositor export error:", error);
+      console.error("Typeset.page export error:", error);
     }
   }
 
@@ -331,7 +331,7 @@ export default class DocFormatterPlugin extends Plugin {
 
       return `data:${mimeForExtension(file.extension)};base64,${base64}`;
     } catch {
-      console.warn(`Compositor: Could not read image ${linkpath}`);
+      console.warn(`Typeset.page: Could not read image ${linkpath}`);
       return null;
     }
   }
