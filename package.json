@@ -1,6 +1,6 @@
 {
-  "name": "obsidian-compositor",
-  "version": "0.1.1",
+  "name": "obsidian-typeset-page",
+  "version": "0.1.2",
   "description": "Convert Markdown notes to beautiful DOCX and PDF documents with professional typography.",
   "main": "main.js",
   "scripts": {
