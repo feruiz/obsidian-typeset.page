@@ -1,5 +1,26 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, normalizePath } from "obsidian";
 import type DocFormatterPlugin from "./main";
+
+/**
+ * Feature flag: whether the typography-template picker is exposed.
+ *
+ * While `false`, the template UI is hidden and the server ignores the requested
+ * template: every export comes out in {@link LOCKED_TEMPLATE}. Flip to `true` (here and
+ * in core/src/templates/mod.rs) to bring the picker back.
+ */
+export const TEMPLATES_ENABLED = false;
+
+/**
+ * The template the server actually renders with while {@link TEMPLATES_ENABLED} is off:
+ * the API ignores the request's `template` field and uses this one. Mirrors
+ * `LOCKED_TEMPLATE` in core/src/templates/mod.rs — change both together.
+ */
+export const LOCKED_TEMPLATE = "tufte";
+
+/** The template an export should use, applying {@link TEMPLATES_ENABLED}. */
+export function effectiveTemplate(requested: string): string {
+  return TEMPLATES_ENABLED ? requested : LOCKED_TEMPLATE;
+}
 
 export interface DocFormatterSettings {
   template: string;
@@ -10,7 +31,7 @@ export interface DocFormatterSettings {
 }
 
 export const DEFAULT_SETTINGS: DocFormatterSettings = {
-  template: "vignelli",
+  template: LOCKED_TEMPLATE,
   format: "docx",
   codeTheme: "dracula",
   outputDir: "",
@@ -29,26 +50,31 @@ export class DocFormatterSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl)
-      .setName("Template")
-      .setDesc("Typography template for exported documents")
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOption("vignelli", "Vignelli — Sans-serif, minimalist")
-          .addOption("bringhurst", "Bringhurst — Serif, editorial")
-          .addOption("carter", "Carter — Serif, digital-first")
-          .addOption("knuth", "Knuth — Sans-serif, technical docs")
-          .addOption("tschichold", "Tschichold — Classical book typography")
-          .addOption("brockmann", "Brockmann — Swiss grid, bold & objective")
-          .addOption("frutiger", "Frutiger — Humanist, screen-first reading")
-          .addOption("spiekermann", "Spiekermann — Dense info-design reports")
-          .addOption("lubalin", "Lubalin — Expressive editorial display")
-          .setValue(this.plugin.settings.template)
-          .onChange(async (value) => {
-            this.plugin.settings.template = value;
-            await this.plugin.saveSettings();
-          })
-      );
+    if (TEMPLATES_ENABLED) {
+      new Setting(containerEl)
+        .setName("Template")
+        .setDesc("Typography template for exported documents")
+        .addDropdown((dropdown) =>
+          dropdown
+            .addOption("vignelli", "Vignelli — Sans-serif, minimalist")
+            .addOption("bringhurst", "Bringhurst — Serif, editorial")
+            .addOption("carter", "Carter — Serif, digital-first")
+            .addOption("knuth", "Knuth — Sans-serif, technical docs")
+            .addOption("tschichold", "Tschichold — Classical book typography")
+            .addOption("brockmann", "Brockmann — Swiss grid, bold & objective")
+            .addOption("frutiger", "Frutiger — Humanist, screen-first reading")
+            .addOption("spiekermann", "Spiekermann — Dense info-design reports")
+            .addOption("lubalin", "Lubalin — Expressive editorial display")
+            .addOption("tufte", "Tufte — Editorial report")
+            .addOption("word", "Word — Standard Word look")
+            .addOption("acmsmall", "ACM Small — Academic paper")
+            .setValue(this.plugin.settings.template)
+            .onChange(async (value) => {
+              this.plugin.settings.template = value;
+              await this.plugin.saveSettings();
+            })
+        );
+    }
 
     new Setting(containerEl)
       .setName("Default format")
@@ -91,20 +117,21 @@ export class DocFormatterSettingTab extends PluginSettingTab {
           .setPlaceholder("Same as note")
           .setValue(this.plugin.settings.outputDir)
           .onChange(async (value) => {
-            this.plugin.settings.outputDir = value.trim();
+            const dir = value.trim();
+            this.plugin.settings.outputDir = dir ? normalizePath(dir) : "";
             await this.plugin.saveSettings();
           })
       );
 
     // --- OneDrive section ---
-    containerEl.createEl("h3", { text: "OneDrive Sync" });
+    new Setting(containerEl).setName("OneDrive sync").setHeading();
     containerEl.createEl("p", {
       text: 'Add onedrive_url to a note\'s frontmatter to enable syncing that note to a Word file on OneDrive. Requires an Azure App Registration with redirect URI "obsidian://oauth-callback" and scope "Files.ReadWrite offline_access".',
       cls: "setting-item-description",
     });
 
     new Setting(containerEl)
-      .setName("Azure Client ID")
+      .setName("Azure client ID")
       .setDesc(
         "Client ID from your Azure App Registration (public client / native)"
       )
@@ -120,15 +147,12 @@ export class DocFormatterSettingTab extends PluginSettingTab {
 
     const isConnected = this.plugin.isOneDriveConnected();
 
-    const statusEl = containerEl.createEl("p", {
+    containerEl.createEl("p", {
       text: isConnected
         ? "Status: Connected ✓"
         : "Status: Not connected",
       cls: "setting-item-description",
     });
-    if (isConnected) {
-      statusEl.style.color = "var(--color-green)";
-    }
 
     const connectSetting = new Setting(containerEl).setName(
       isConnected ? "OneDrive account" : "Connect account"
@@ -156,7 +180,7 @@ export class DocFormatterSettingTab extends PluginSettingTab {
             try {
               await this.plugin.connectOneDrive();
               this.display();
-            } catch (err) {
+            } catch {
               this.display();
             }
           });

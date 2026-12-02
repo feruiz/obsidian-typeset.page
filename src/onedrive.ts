@@ -1,5 +1,12 @@
 import { requestUrl } from "obsidian";
 
+/** Fields read from a Graph `driveItem` (shares/…/driveItem). */
+interface DriveItemResponse {
+  id?: string;
+  parentReference?: { driveId?: string };
+  remoteItem?: { parentReference?: { driveId?: string } };
+}
+
 export interface DriveItemRef {
   driveId: string;
   itemId: string;
@@ -31,11 +38,10 @@ export async function resolveSharingUrl(
     throw new Error(`Could not resolve OneDrive URL (${response.status})`);
   }
 
-  const item = response.json;
+  const item = response.json as DriveItemResponse;
   const driveId =
-    (item.parentReference?.driveId as string | undefined) ||
-    (item.remoteItem?.parentReference?.driveId as string | undefined);
-  const itemId = item.id as string | undefined;
+    item.parentReference?.driveId || item.remoteItem?.parentReference?.driveId;
+  const itemId = item.id;
 
   if (!driveId || !itemId) {
     throw new Error("Unexpected OneDrive response: missing driveId or itemId");
@@ -65,5 +71,5 @@ export async function uploadDocx(
     throw new Error(`OneDrive upload failed (${response.status})`);
   }
 
-  return (response.json?.webUrl as string) || "";
+  return (response.json as { webUrl?: string } | null)?.webUrl || "";
 }
