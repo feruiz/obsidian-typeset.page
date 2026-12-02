@@ -14,8 +14,8 @@ Product page: https://typeset.page
   math and Mermaid charts (bar, line and pie).
 - Fixes common typography on the way out (straight quotes, dashes, double spaces
   and similar) and tells you what it fixed. Your note itself is never changed.
-- Images embedded in the note, including `![[image.png]]` wikilinks, go into the
-  document.
+- Image files embedded in the note (`![[image.png]]` or `![](image.png)`) go into
+  the document. Embedded notes, PDFs and other attachments do not.
 - Saves the file inside your vault, next to the note or in a folder you choose.
 
 ## Settings
@@ -35,10 +35,12 @@ This plugin needs an internet connection. Documents are not built on your device
 the plugin sends the note to the Typeset Page API, which builds the document and
 sends it back.
 
-**What is sent, and when.** Only when you export or sync a note: its Markdown text
-and the images embedded in it, to `https://api.typeset.page` (hosted on Amazon Web
-Services). Nothing is sent at startup, in the background, or for notes you don't
-export.
+**What is sent, and when.** Only when you export or sync a note: the note's full
+text, including its properties (frontmatter), and the image files embedded in it
+(PNG, JPEG, GIF, SVG, WebP, BMP and AVIF), to `https://api.typeset.page` (hosted on
+Amazon Web Services). Embedded notes, PDFs and other attachments are not sent, and
+remote images (`http` or `https` links) are not downloaded or included. Nothing is
+sent at startup, in the background, or for notes you don't export.
 
 **What happens to your note.** It is processed in memory and discarded as soon as
 the document is returned. It is not stored, not logged and not used for anything
@@ -73,4 +75,4 @@ npm run build    # typecheck + production bundle → main.js
 ```
 
 Copy `main.js` and `manifest.json` into
-`<vault>/.obsidian/plugins/docformatter/` to install manually.
+`<vault>/.obsidian/plugins/compositor/` to install manually.

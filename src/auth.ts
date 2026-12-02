@@ -8,6 +8,13 @@ export interface PKCEPair {
   challenge: string;
 }
 
+/** Fields read from Microsoft's OAuth token endpoint response. */
+interface TokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+}
+
 export interface OneDriveTokens {
   accessToken: string;
   refreshToken: string;
@@ -108,11 +115,11 @@ export async function exchangeCodeForTokens(
     throw new Error(`Token exchange failed (${response.status}): ${body}`);
   }
 
-  const json = response.json;
+  const json = response.json as TokenResponse;
   return {
-    accessToken: json.access_token as string,
+    accessToken: json.access_token,
     refreshToken: json.refresh_token as string,
-    expiresAt: Date.now() + (json.expires_in as number) * 1000,
+    expiresAt: Date.now() + json.expires_in * 1000,
     tenantId,
   };
 }
@@ -136,26 +143,29 @@ export async function refreshOneDriveTokens(
 
   if (response.status !== 200) {
     const body = tryParseErrorBody(response.arrayBuffer);
-    if (response.status >= 400 && response.status < 500) {
+    // 408 (timeout) and 429 (rate limit) say nothing about the refresh token:
+    // they are transient, so the caller keeps the user's connection.
+    const transient = response.status === 408 || response.status === 429;
+    if (response.status >= 400 && response.status < 500 && !transient) {
       throw new AuthError(`Token refresh rejected (${response.status}): ${body}`);
     }
     throw new Error(`Token refresh failed (${response.status}): ${body}`);
   }
 
-  const json = response.json;
+  const json = response.json as TokenResponse;
   return {
     ...tokens,
-    accessToken: json.access_token as string,
-    refreshToken: (json.refresh_token as string) || tokens.refreshToken,
-    expiresAt: Date.now() + (json.expires_in as number) * 1000,
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token || tokens.refreshToken,
+    expiresAt: Date.now() + json.expires_in * 1000,
   };
 }
 
 function tryParseErrorBody(buffer: ArrayBuffer): string {
   try {
     const text = new TextDecoder().decode(buffer);
-    const json = JSON.parse(text);
-    return (json.error_description as string) || (json.error as string) || text;
+    const json = JSON.parse(text) as { error?: string; error_description?: string };
+    return json.error_description || json.error || text;
   } catch {
     return "";
   }

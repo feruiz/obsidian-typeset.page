@@ -1,11 +1,13 @@
 {
-  "name": "obsidian-docformatter",
+  "name": "obsidian-compositor",
   "version": "0.1.0",
-  "description": "Convert Markdown notes to beautiful DOCX and PDF documents",
+  "description": "Convert Markdown notes to beautiful DOCX and PDF documents with professional typography.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "keywords": ["obsidian", "docx", "pdf", "export", "formatter"],
   "author": "Felipe Ruiz",
@@ -14,7 +16,10 @@
     "@types/node": "^22.0.0",
     "builtin-modules": "^4.0.0",
     "esbuild": "^0.24.0",
-    "obsidian": "latest",
-    "typescript": "^5.7.0"
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "1.13.1",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12"
   }
 }

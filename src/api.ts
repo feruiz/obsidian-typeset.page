@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 
-/** Production Doc Formatter API. Single, fixed endpoint — not user-configurable. */
+/** Production Compositor API. Single, fixed endpoint — not user-configurable. */
 const API_BASE_URL = "https://api.typeset.page";
 
 export interface ConvertOptions {
@@ -19,7 +19,6 @@ export interface LintReport {
 
 export interface ConvertResult {
   data: ArrayBuffer;
-  filename: string;
   /** What the server's lint pass fixed (X-DocFormat-Lint header), if any. */
   lint: LintReport | null;
 }
@@ -41,6 +40,12 @@ const LINT_LABELS: Record<string, string> = {
   currency_spacing: "currency spacing",
   percent_spacing: "percent spacing",
   ordinal_indicator: "ordinal indicators",
+  symbols: "symbol substitutions",
+  section_mark_spacing: "section-mark spacing",
+  multiplication_sign: "multiplication signs",
+  non_breaking_space: "non-breaking spaces",
+  accent_normalization: "combining accents",
+  repeated_punctuation: "repeated punctuation",
 };
 
 /** "Fixed 14 things: 6 double spaces, 3 straight quotes…" (empty if none). */
@@ -59,8 +64,8 @@ function parseLintHeader(headers: Record<string, string>): LintReport | null {
   const raw = headers["x-docformat-lint"] || headers["X-DocFormat-Lint"];
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw);
-    return typeof parsed?.total === "number" ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<LintReport> | null;
+    return typeof parsed?.total === "number" ? (parsed as LintReport) : null;
   } catch {
     return null;
   }
@@ -72,7 +77,7 @@ export interface ApiError {
 }
 
 /**
- * Call the Doc Formatter API to convert markdown to DOCX/PDF.
+ * Call the Compositor API to convert markdown to DOCX/PDF.
  * Uses Obsidian's requestUrl to bypass CORS restrictions on desktop.
  */
 export async function convert(options: ConvertOptions): Promise<ConvertResult> {
@@ -95,7 +100,7 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
   if (response.status !== 200) {
     let apiError: ApiError;
     try {
-      apiError = JSON.parse(new TextDecoder().decode(response.arrayBuffer));
+      apiError = JSON.parse(new TextDecoder().decode(response.arrayBuffer)) as ApiError;
     } catch {
       apiError = {
         error: "unknown",
@@ -105,16 +110,8 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
     throw new Error(apiError.message);
   }
 
-  // Extract filename from Content-Disposition header
-  const disposition = response.headers["content-disposition"] || "";
-  const filenameMatch = disposition.match(/filename="?([^"]+)"?/);
-  const filename = filenameMatch
-    ? filenameMatch[1]
-    : `document_${options.template}.${options.format}`;
-
   return {
     data: response.arrayBuffer,
-    filename,
     lint: parseLintHeader(response.headers),
   };
 }
