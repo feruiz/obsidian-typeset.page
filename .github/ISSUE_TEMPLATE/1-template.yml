@@ -1,0 +1,27 @@
+name: Ask for a template
+description: Tell us how you want your documents to look, and we'll build the template. Free.
+title: "Template: "
+labels: ["template"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking. Templates are free while Typeset.page is in early development.
+        Don't attach anything confidential: this page is public. If you'd rather share privately, email support@typeset.page.
+  - type: textarea
+    id: look
+    attributes:
+      label: How should your documents look?
+      description: Fonts, colours, logo, cover page, headers and footers, page size, a style guide you follow. Whatever matters to you.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: A document you'd like to match
+      description: Optional. A link, a screenshot or a PDF of a document whose look you like.
+  - type: input
+    id: use
+    attributes:
+      label: What do you use it for?
+      description: Optional. For example reports for clients, a thesis, contracts, internal memos.

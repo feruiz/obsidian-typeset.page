@@ -3,6 +3,22 @@
 Turn Obsidian notes into well-typeset Word (`.docx`) and PDF documents.
 Product page: https://typeset.page
 
+## Early days: ask for what you need
+
+Typeset.page has just launched, and what it becomes next depends on what you ask
+for. Every request is free, and we read all of them:
+
+- **A template.** Want your documents to look a certain way: your company's fonts
+  and colours, a style guide you have to follow, a document you'd like to match?
+  Describe it and we'll build it.
+- **A feature.** Something in your notes that doesn't come out right, or something
+  you wish the export did.
+- **A problem.** An export that fails or looks wrong. Tell us and we'll fix it.
+  A short sample note that shows the problem helps us fix it faster.
+
+[Open a request on GitHub](https://github.com/feruiz/obsidian-typeset.page/issues/new/choose),
+or write to support@typeset.page if you'd rather not use GitHub.
+
 ## What it does
 
 - Commands: **Export current note** (in your default format), **Export as DOCX**,
