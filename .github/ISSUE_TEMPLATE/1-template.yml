@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for asking. Templates are free while Typeset.page is in early development.
-        Don't attach anything confidential: this page is public. If you'd rather share privately, email support@typeset.page.
+        Don't attach anything confidential: this page is public.
   - type: textarea
     id: look
     attributes:

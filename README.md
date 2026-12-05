@@ -16,8 +16,8 @@ for. Every request is free, and we read all of them:
 - **A problem.** An export that fails or looks wrong. Tell us and we'll fix it.
   A short sample note that shows the problem helps us fix it faster.
 
-[Open a request on GitHub](https://github.com/feruiz/obsidian-typeset.page/issues/new/choose),
-or write to support@typeset.page if you'd rather not use GitHub.
+To ask, [open a request on GitHub](https://github.com/feruiz/obsidian-typeset.page/issues/new/choose)
+and pick what you need: a template, a feature or a problem.
 
 ## What it does
 
