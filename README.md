@@ -3,6 +3,25 @@
 Turn Obsidian notes into well-typeset Word (`.docx`) and PDF documents.
 Product page: https://typeset.page
 
+## Early days: ask for what you need
+
+Typeset.page has just launched, and what it becomes next depends on what you ask
+for. Every request is free, and we read all of them:
+
+- **A template.** Want your documents to look a certain way: your company's fonts
+  and colours, a style guide you have to follow, a document you'd like to match?
+  Describe it and we'll build it.
+- **A feature.** Something in your notes that doesn't come out right, or something
+  you wish the export did.
+- **A problem.** An export that fails or looks wrong. Tell us and we'll fix it.
+  A short sample note that shows the problem helps us fix it faster.
+
+To ask, run **Ask for a template**, **Ask for a feature** or **Report a problem**
+from the command palette, or use the button at the end of the plugin's settings.
+They open the right form on GitHub in your browser. You can also
+[open a request on GitHub](https://github.com/feruiz/obsidian-typeset.page/issues/new/choose)
+directly.
+
 ## What it does
 
 - Commands: **Export current note** (in your default format), **Export as DOCX**,
@@ -51,6 +70,11 @@ for you or your device. These records are deleted automatically after 90 days.
 
 **No telemetry in the plugin.** The plugin itself collects nothing: no analytics,
 no usage tracking, no device or installation identifier.
+
+**Requests.** The request commands only open a page on GitHub in your browser.
+**Report a problem** fills in the plugin version, the Obsidian version and your
+system (Windows, macOS, Linux, iOS or Android) so you don't have to look them up.
+Nothing is sent until you post the form, and you can edit or clear that field first.
 
 If you'd rather your notes never leave your device, don't use this plugin.
 

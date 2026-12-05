@@ -1,0 +1,30 @@
+name: Report a problem
+description: An export that fails or looks wrong. We'll fix it.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got. The error message, if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample note that shows it
+      description: Optional, but it helps a lot. Paste a short piece of Markdown. Don't paste anything confidential; this page is public.
+      render: markdown
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - DOCX
+        - PDF
+        - Both
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Optional. Plugin version, Obsidian version and your system (Windows, macOS, Linux, iOS, Android).
