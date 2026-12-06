@@ -47,3 +47,54 @@ export function parseMarkdownImageDest(raw: string): string | null {
     return dest;
   }
 }
+
+/**
+ * Reads a size written after an image's alt text, Obsidian style: `300`
+ * (width) or `300x200` (width × height), in pixels. Only positive integers
+ * count, so a caption such as `my caption` is not a size. Returns the size
+ * normalized (`"300"`, `"300x200"`) or `null`. Mirrors `parse_size` in
+ * core/src/images.rs: the engine reads the same suffix.
+ */
+export function parseImageSize(text: string): string | null {
+  const m = /^\s*(\d+)(?:[xX](\d+))?\s*$/.exec(text);
+  if (!m) return null;
+  const width = Number(m[1]);
+  const height = m[2] === undefined ? null : Number(m[2]);
+  const valid = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= 0xffffffff;
+  if (!valid(width) || (height !== null && !valid(height))) return null;
+  return height === null ? `${width}` : `${width}x${height}`;
+}
+
+/**
+ * Splits the alt text of `![alt|300](x.png)` into the text and the size it
+ * ends with: `"Logo|300"` → `{ alt: "Logo", size: "300" }`. Without a valid
+ * suffix the alt text comes back whole and `size` is `null`.
+ */
+export function splitImageAlt(alt: string): { alt: string; size: string | null } {
+  const pipe = alt.lastIndexOf("|");
+  if (pipe >= 0) {
+    const size = parseImageSize(alt.slice(pipe + 1));
+    if (size !== null) return { alt: alt.slice(0, pipe).trimEnd(), size };
+  }
+  return { alt, size: null };
+}
+
+/**
+ * The Markdown alt text for an Obsidian embed `![[x.png|rest]]`, given what
+ * follows the first pipe (`undefined` when there is none). A size keeps its
+ * pipe (`300` → `|300`) so the engine reads it as a size, not as text; a
+ * caption becomes the alt text. `escapedPipe` is true for `![[x.png\|300]]`,
+ * the form Obsidian uses inside a table: the pipe stays escaped (`\|300`) so
+ * the cell isn't split.
+ */
+export function embedAltText(rest: string | undefined, escapedPipe = false): string {
+  if (rest === undefined) return "";
+  const text = rest.trim();
+  const size = parseImageSize(text);
+  if (size !== null) return `${escapedPipe ? "\\|" : "|"}${size}`;
+  // A bracket, or a backslash at the very end, would end `![...]` early.
+  // Mirrors `caption_alt` in core/src/images.rs.
+  const alt = text.replace(/[[\]]/g, "\\$&");
+  const trailing = alt.length - alt.replace(/\\+$/, "").length;
+  return trailing % 2 === 1 ? `${alt}\\` : alt;
+}

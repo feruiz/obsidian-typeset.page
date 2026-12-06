@@ -61,3 +61,8 @@ export function normalizePath(path: string): string {
 export function requireApiVersion(_version: string): boolean {
   return true;
 }
+
+/** Obsidian's helper, same output: standard padded base64. */
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  return Buffer.from(buffer).toString("base64");
+}

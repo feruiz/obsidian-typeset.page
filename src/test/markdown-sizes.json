@@ -1,0 +1,25 @@
+{
+  "_comment": "Shared vectors for the request-size rule: markdown_sizes in core/src/lambda.rs and markdownSizes in obsidian-plugin/src/limits.ts must give the same numbers. Kept here, not in test-fixtures/, so the public plugin repo has it too. markdown = each [string, count] repeated and joined. text is UTF-8 bytes; image is the base64 payload bytes after ;base64,.",
+  "vectors": [
+    {"name": "text only", "parts": [["# Title\n\nJust prose, no images.", 1]], "text": 31, "image": 0},
+    {"name": "one image", "parts": [["Before ![shot](data:image/png;base64,AAAA) after", 1]], "text": 44, "image": 4},
+    {"name": "two images on one line", "parts": [["![a](data:image/png;base64,AAAA) and ![b](data:image/jpeg;base64,BBBBBBBB)", 1]], "text": 62, "image": 12},
+    {"name": "padding, + and / are payload", "parts": [["![x](data:image/png;base64,ab+/cd==)", 1]], "text": 28, "image": 8},
+    {"name": "media type with parameters and +", "parts": [["![](data:image/svg+xml;charset=utf-8;base64,PHN2Zz4=)", 1]], "text": 45, "image": 8},
+    {"name": "empty media type", "parts": [["data:;base64,QUJD", 1]], "text": 13, "image": 4},
+    {"name": "the word data: in prose", "parts": [["The field is data: the rest of the sentence; base64, maybe.", 1]], "text": 59, "image": 0},
+    {"name": "data URI without base64", "parts": [["A link [x](data:text/plain,hello) without base64.", 1]], "text": 49, "image": 0},
+    {"name": "multibyte text around an image", "parts": [["ação é útil ![ç](data:image/png;base64,AAAAAAAA) — ótimo data: ãé", 1]], "text": 67, "image": 8},
+    {"name": "data: right before a real data URI", "parts": [["data:data:image/png;base64,AAAA", 1]], "text": 27, "image": 4},
+    {"name": "whitespace ends the payload", "parts": [["data:image/png;base64,AAAA BBBB", 1]], "text": 27, "image": 4},
+    {"name": "uppercase scheme is text", "parts": [["DATA:image/png;base64,AAAA", 1]], "text": 26, "image": 0},
+    {"name": "Markdown in the media type is text", "parts": [["data:*x*[y]#;base64,AAAA", 1]], "text": 24, "image": 0},
+    {"name": "media type of 256 bytes", "parts": [["data:", 1], ["a", 256], [";base64,AAAA", 1]], "text": 269, "image": 4},
+    {"name": "media type of 257 bytes is text", "parts": [["data:", 1], ["a", 257], [";base64,AAAA", 1]], "text": 274, "image": 0},
+    {"name": "700 KB of Markdown posing as a media type", "parts": [["data:", 1], ["*x*[y]#", 100000], [";base64,", 1]], "text": 700013, "image": 0},
+    {"name": "500 KB of data: (the quadratic case)", "parts": [["data:", 100000]], "text": 500000, "image": 0},
+    {"name": "1 MB image payload", "parts": [["![](data:image/png;base64,", 1], ["A", 1000000], [")", 1]], "text": 27, "image": 1000000},
+    {"name": "web image inlined with a size suffix", "parts": [["![Logo|300x200](data:image/webp;base64,UklGRiQAAABXRUJQ) and ![w](https://x.org/a.png)", 1]], "text": 70, "image": 16},
+    {"name": "web SVG inlined with a size", "parts": [["![|300](data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=)", 1]], "text": 35, "image": 16}
+  ]
+}

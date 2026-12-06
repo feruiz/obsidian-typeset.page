@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { App, SettingDefinition } from "obsidian";
+import type { App, SettingDefinition, SettingDefinitionAction } from "obsidian";
 import type DocFormatterPlugin from "./main";
 import {
   DEFAULT_SETTINGS,
@@ -73,7 +73,17 @@ describe("settings for Obsidian 1.13+", () => {
     const keys = settingTab()
       .tab.getSettingDefinitions()
       .map((item) => (item as SettingDefinition).control?.key);
-    expect(keys).toEqual(["format", "codeTheme", "outputDir"]);
+    expect(keys.filter(Boolean)).toEqual(["format", "codeTheme", "outputDir"]);
+  });
+
+  it("ends with a row that opens the request forms", () => {
+    const { tab, plugin } = settingTab();
+    const openRequest = vi.fn();
+    (plugin as unknown as { openRequest: () => void }).openRequest = openRequest;
+    const last = tab.getSettingDefinitions().at(-1) as SettingDefinitionAction;
+    expect(last.name).toBe("Ask for a template, a feature or a fix");
+    last.action({} as HTMLElement, 0);
+    expect(openRequest).toHaveBeenCalledWith();
   });
 
   it("saves a change through the plugin, which keeps its other data", async () => {
