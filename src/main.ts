@@ -1,6 +1,10 @@
-import { Menu, MenuItem, Notice, Plugin, TAbstractFile, TFile, TFolder, Modal, App, Setting, normalizePath, getLinkpath, requireApiVersion } from "obsidian";
+import { Menu, MenuItem, Notice, Plugin, Platform, TAbstractFile, TFile, TFolder, Modal, App, Setting, apiVersion, normalizePath, getLinkpath, requireApiVersion, arrayBufferToBase64, requestUrl } from "obsidian";
 import { convert, ConvertError, lintSummary } from "./api";
-import { isImageExtension, mimeForExtension, parseMarkdownImageDest } from "./images";
+import { REQUEST_CHOOSER_URL, requestFormUrl, type RequestKind } from "./feedback";
+import { embedAltText, isImageExtension, mimeForExtension, parseMarkdownImageDest } from "./images";
+import { EmbeddedImage, imagesTooLargeMessage } from "./limits";
+import { embedLogo, logoFailureMessage, LogoResult } from "./logo";
+import { downloadFailureSummary, embedWebImages, WebImagesResult } from "./web-images";
 import {
   DocFormatterSettings,
   DocFormatterSettingTab,
@@ -27,6 +31,36 @@ function vaultDir(path: string): string {
   if (!path.trim()) return "";
   const p = normalizePath(path);
   return p === "/" ? "" : p;
+}
+
+/** The system Obsidian runs on, as people would name it in a bug report. */
+function systemName(): string {
+  if (Platform.isIosApp) return "iOS";
+  if (Platform.isAndroidApp) return "Android";
+  if (Platform.isMacOS) return "macOS";
+  if (Platform.isWin) return "Windows";
+  if (Platform.isLinux) return "Linux";
+  return "unknown system";
+}
+
+/**
+ * Downloads one web image for `embedWebImages`. `requestUrl` is Obsidian's own
+ * network call: it works on mobile and isn't held to the browser's cross-site
+ * rules.
+ *
+ * Known limits of `requestUrl`: it can't be aborted and it hands over the body
+ * only once it is complete, so neither the timeout nor the size cap can stop a
+ * download midway. The timeout stops the export waiting and the request goes
+ * on in the background, within a cap on how many may (see `downloadAll` in
+ * web-images.ts); the size is checked once the whole body is in memory, so a
+ * host sending a huge file still costs that memory.
+ */
+async function requestImageBytes(url: string): Promise<ArrayBuffer> {
+  const response = await requestUrl({ url, method: "GET", throw: false });
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return response.arrayBuffer;
 }
 
 /** `Report.docx` → `Report (2).docx`. */
@@ -95,6 +129,15 @@ export default class DocFormatterPlugin extends Plugin {
       },
     });
 
+    const requests: [RequestKind, string, string][] = [
+      ["template", "ask-for-template", "Ask for a template"],
+      ["feature", "ask-for-feature", "Ask for a feature"],
+      ["problem", "report-problem", "Report a problem"],
+    ];
+    for (const [kind, id, name] of requests) {
+      this.addCommand({ id, name, callback: () => this.openRequest(kind) });
+    }
+
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
         if (!(file instanceof TFile) || file.extension !== "md") return;
@@ -125,6 +168,22 @@ export default class DocFormatterPlugin extends Plugin {
     );
 
     this.addSettingTab(new DocFormatterSettingTab(this.app, this));
+  }
+
+  /**
+   * Opens a request form on GitHub in the browser, or the list of forms when no kind
+   * is given. The problem form comes with the versions filled in; nothing is sent
+   * until the person posts it.
+   */
+  openRequest(kind?: RequestKind) {
+    const url = kind
+      ? requestFormUrl(kind, {
+          pluginVersion: this.manifest.version,
+          obsidianVersion: apiVersion,
+          system: systemName(),
+        })
+      : REQUEST_CHOOSER_URL;
+    window.open(url);
   }
 
   async saveSettings() {
@@ -180,8 +239,28 @@ export default class DocFormatterPlugin extends Plugin {
     const notice = new Notice(`Exporting as ${format.toUpperCase()}...`, 0);
 
     try {
-      let markdown = await this.app.vault.read(file);
-      markdown = await this.embedImages(markdown, file.path);
+      const source = await this.app.vault.read(file);
+      // The logo first: it opens the document and takes its share of the
+      // image limit before the web images fill what is left.
+      const logo = await this.embedLogo(source, file.path);
+      const vault = await this.embedImages(logo.markdown, file.path);
+      // Web images only fill what the vault images leave of the image limit.
+      const web = await this.embedWebImages(vault.markdown);
+      const markdown = web.markdown;
+
+      // Say which image is too big here, instead of a server error after
+      // uploading megabytes. Counts every data URI in what would be sent, by
+      // the server's rule, web images included. The text limit stays with the server.
+      const tooLarge = imagesTooLargeMessage(markdown, [
+        ...logo.embedded,
+        ...vault.embedded,
+        ...web.embedded,
+      ]);
+      if (tooLarge) {
+        notice.hide();
+        new Notice(`Export failed: ${tooLarge}`, 10000);
+        return;
+      }
 
       const result = await convert({
         markdown,
@@ -241,6 +320,13 @@ export default class DocFormatterPlugin extends Plugin {
       if (summary) {
         new Notice(`✓ ${summary}`, 8000);
       }
+      const failed = downloadFailureSummary(web.failed);
+      if (failed) {
+        new Notice(failed, 8000);
+      }
+      if (logo.failed !== null) {
+        new Notice(logoFailureMessage(logo.failed), 8000);
+      }
     } catch (error) {
       notice.hide();
       const msg = error instanceof Error ? error.message : "Unknown error";
@@ -254,11 +340,20 @@ export default class DocFormatterPlugin extends Plugin {
   /**
    * Replaces each embedded image file (`![[x.png]]`, `![alt](x.png)`) with a
    * data URI. Only image files are read: embedded notes, PDFs and other
-   * attachments, remote URLs and anything that doesn't resolve stay exactly
-   * as written (the server renders them as text).
+   * attachments and anything that doesn't resolve stay exactly as written
+   * (the server renders them as text). Web addresses are left to
+   * `embedWebImages`. `embedded` lists every image inlined (once per
+   * occurrence) with its base64 size.
+   *
+   * A size survives as an alt-text suffix, the one form the engine reads:
+   * `![[x.png|300]]` → `![|300](data:…)`, and `![alt|300](x.png)` keeps its
+   * alt text as written. A caption (`![[x.png|legenda]]`) becomes the alt text.
    */
-  async embedImages(markdown: string, sourcePath: string): Promise<string> {
-    const wikiRegex = /!\[\[([^\]|]+?)(?:\|[^\]]*?)?\]\]/g;
+  async embedImages(
+    markdown: string,
+    sourcePath: string
+  ): Promise<{ markdown: string; embedded: EmbeddedImage[] }> {
+    const wikiRegex = /!\[\[([^\]|]+?)(?:\|([^\]]*?))?\]\]/g;
     const mdRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
     type Embed = { start: number; end: number; linkpath: string; alt: string };
@@ -266,11 +361,14 @@ export default class DocFormatterPlugin extends Plugin {
 
     for (const m of markdown.matchAll(wikiRegex)) {
       const start = m.index ?? 0;
+      // In a table Obsidian escapes the pipe: `![[x.png\|300]]`.
+      const target = m[1].trim();
+      const escapedPipe = m[2] !== undefined && target.endsWith("\\");
       found.push({
         start,
         end: start + m[0].length,
-        linkpath: getLinkpath(m[1].trim()),
-        alt: "",
+        linkpath: getLinkpath(escapedPipe ? target.slice(0, -1).trimEnd() : target),
+        alt: embedAltText(m[2], escapedPipe),
       });
     }
     for (const m of markdown.matchAll(mdRegex)) {
@@ -286,36 +384,60 @@ export default class DocFormatterPlugin extends Plugin {
     let out = "";
     let cursor = 0;
     let lastEnd = 0;
+    const embedded: EmbeddedImage[] = [];
     for (const e of found) {
       if (e.start < lastEnd) continue; // overlaps an earlier match
       lastEnd = e.end;
-      const dataUri = await this.resolveImageToDataUri(e.linkpath, sourcePath);
-      if (!dataUri) continue;
-      out += markdown.slice(cursor, e.start) + `![${e.alt}](${dataUri})`;
+      const image = await this.resolveImageToDataUri(e.linkpath, sourcePath);
+      if (!image) continue;
+      out += markdown.slice(cursor, e.start) + `![${e.alt}](${image.dataUri})`;
       cursor = e.end;
+      embedded.push({ path: image.path, base64Length: image.base64Length });
     }
-    return out + markdown.slice(cursor);
+    return { markdown: out + markdown.slice(cursor), embedded };
+  }
+
+  /**
+   * Resolves the frontmatter `logo` (a vault file, wikilink or web address)
+   * and writes it back as a data URI: the server never reads a path nor
+   * downloads anything. Vault files resolve like the note's images; web
+   * addresses download like its web images. A logo that can't be used is
+   * taken out and named in `failed`. Rules: logo.ts.
+   */
+  async embedLogo(markdown: string, sourcePath: string): Promise<LogoResult> {
+    return embedLogo(
+      markdown,
+      (linkpath) => this.resolveImageToDataUri(linkpath, sourcePath),
+      requestImageBytes
+    );
+  }
+
+  /**
+   * Downloads the web images the note shows (`![alt](https://…)`, size suffix
+   * kept) and inlines them as data URIs. Only this device downloads: the
+   * server never fetches an address. What fails stays as written and is
+   * counted. Rules and limits: web-images.ts.
+   */
+  async embedWebImages(markdown: string): Promise<WebImagesResult> {
+    return embedWebImages(markdown, requestImageBytes);
   }
 
   private async resolveImageToDataUri(
     linkpath: string,
     sourcePath: string
-  ): Promise<string | null> {
+  ): Promise<{ dataUri: string; path: string; base64Length: number } | null> {
     const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
     if (!file || !(file instanceof TFile)) return null;
     // Decisive filter: a note, PDF or video is never read, let alone sent.
     if (!isImageExtension(file.extension)) return null;
 
     try {
-      const data = await this.app.vault.readBinary(file);
-      const uint8 = new Uint8Array(data);
-      let binary = "";
-      for (let i = 0; i < uint8.length; i++) {
-        binary += String.fromCharCode(uint8[i]);
-      }
-      const base64 = btoa(binary);
-
-      return `data:${mimeForExtension(file.extension)};base64,${base64}`;
+      const base64 = arrayBufferToBase64(await this.app.vault.readBinary(file));
+      return {
+        dataUri: `data:${mimeForExtension(file.extension)};base64,${base64}`,
+        path: file.path,
+        base64Length: base64.length,
+      };
     } catch {
       console.warn(`Typeset.page: Could not read image ${linkpath}`);
       return null;

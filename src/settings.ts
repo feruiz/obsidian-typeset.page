@@ -52,6 +52,9 @@ const CODE_THEME_DESC =
   "Syntax highlighting for fenced code blocks. A note's frontmatter code_theme overrides this.";
 const OUTPUT_DIR_DESC = "Where to save exported files. Leave empty to save next to the note.";
 const OUTPUT_DIR_PLACEHOLDER = "Same as note";
+const REQUESTS_NAME = "Ask for a template, a feature or a fix";
+const REQUESTS_DESC =
+  "Free while Typeset.page is in early development. Opens the request forms on GitHub in your browser.";
 
 /** The output directory as stored: a normalized vault path, or "" for "next to the note". */
 export function outputDirSetting(value: string): string {
@@ -91,6 +94,12 @@ export class DocFormatterSettingTab extends PluginSettingTab {
         name: "Output directory",
         desc: OUTPUT_DIR_DESC,
         control: { type: "text", key: "outputDir", placeholder: OUTPUT_DIR_PLACEHOLDER },
+      },
+      {
+        name: REQUESTS_NAME,
+        desc: REQUESTS_DESC,
+        aliases: ["feedback", "bug", "issue", "request", "template"],
+        action: () => this.plugin.openRequest(),
       },
     ];
   }
@@ -148,5 +157,10 @@ export class DocFormatterSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    new Setting(containerEl)
+      .setName(REQUESTS_NAME)
+      .setDesc(REQUESTS_DESC)
+      .addButton((button) => button.setButtonText("Open").onClick(() => this.plugin.openRequest()));
   }
 }
