@@ -34,7 +34,44 @@ directly.
 - Fixes common typography on the way out (straight quotes, dashes, double spaces
   and similar) and tells you what it fixed. Your note itself is never changed.
 - Image files embedded in the note (`![[image.png]]` or `![](image.png)`) go into
-  the document. Embedded notes, PDFs and other attachments do not.
+  the document, at the size you gave them in Obsidian (`![[image.png|300]]`,
+  `![alt|300x200](image.png)`) or else at their own size, never wider than the
+  page. Embedded notes, PDFs and other attachments do not.
+- Images from the web (`![](https://…)`) go in too: the plugin downloads them when
+  you export, keeping the size you gave them (`![|300](https://…)`). One that can't
+  be downloaded stays in the document as its address, in plain text, and the plugin
+  tells you how many. That happens with a broken link, a page instead of an image,
+  no answer in 10 seconds, the 21st web image of a note and beyond, or an image that
+  doesn't fit in what's left of the image limit.
+- A cover page and a logo, from the note's properties:
+
+  ```yaml
+  cover: true                 # title, subtitle, author, date on a page of their own
+  logo: "[[acme.png]]"        # or imagens/acme.png, or https://example.com/logo.png
+  ```
+
+  With `cover: true` the first page holds only the opening: the logo at the top, the
+  title large in the top third, the subtitle under it, the author and date at the foot,
+  and "CONFIDENTIAL" with `confidential: true`. It has no header or footer; the text
+  starts on page 2, numbered "2 / N". A note without a title gets no cover. Without a
+  cover, the logo sits small above the title. The logo keeps its proportions inside
+  5 × 2.5 cm on the cover (3.5 × 1.2 cm above the title) and is never enlarged. It can
+  be a file from your vault (a path from the vault root, a path relative to the note,
+  or a wikilink) or a web address, which the plugin downloads like a web image. A logo
+  that can't be found or downloaded doesn't stop the export: the document comes out
+  without it and the plugin tells you.
+- A table of contents, with `toc: true` in the note's properties: the headings down
+  to the third level, after the opening (or the cover), then a new page. In the PDF
+  each entry links to its heading. In Word it is Word's own table of contents, already
+  showing page numbers, which you update like any other.
+- Page breaks: `\pagebreak`, `\newpage`, `<!-- pagebreak -->` or
+  `<div style="page-break-after: always"></div>`, alone on a line, start a new page.
+  Breaks in a row count as one, and no page comes out blank.
+- Footnotes (`[^1]`) at the foot of the page, in Word and in PDF.
+- The image limit: about 2 MB of images per note, vault and web ones together,
+  the logo included.
+  Images from your vault count first. If they alone go over the limit, the export
+  stops before the note is sent and tells you which image is the largest.
 - Saves the file inside your vault, next to the note or in a folder you choose.
 
 ## Settings
@@ -43,6 +80,8 @@ directly.
 - **Code highlight theme**: Dracula, GitHub or none. A note's `code_theme`
   frontmatter overrides it.
 - **Output directory**: where to save exports. Empty means next to the note.
+- **Ask for a template, a feature or a fix**: opens the list of request forms on
+  GitHub in your browser.
 
 ## Privacy and network use
 
@@ -51,11 +90,18 @@ the plugin sends the note to the Typeset.page API, which builds the document and
 sends it back.
 
 **What is sent, and when.** Only when you export a note: the note's full
-text, including its properties (frontmatter), and the image files embedded in it
-(PNG, JPEG, GIF, SVG, WebP, BMP and AVIF), to `https://api.typeset.page` (hosted on
-Amazon Web Services). Embedded notes, PDFs and other attachments are not sent, and
-remote images (`http` or `https` links) are not downloaded or included. Nothing is
-sent at startup, in the background, or for notes you don't export.
+text, including its properties (frontmatter), and the image files embedded in it or
+named as its `logo` (PNG, JPEG, GIF, SVG, WebP, BMP and AVIF), to `https://api.typeset.page` (hosted on
+Amazon Web Services). Embedded notes, PDFs and other attachments are not sent. Nothing
+is sent at startup, in the background, or for notes you don't export.
+
+**Images from the web.** When you export a note that shows images from web addresses
+(`![](https://…)`), the plugin downloads them from the sites that host them, the same
+addresses Obsidian already loads to display the note, and sends them to the API with
+the note, as it does with image files from your vault. Only images the note displays
+are downloaded: an address inside a code block or a comment is not. A logo given by web
+address in the note's properties (`logo: https://…`) is downloaded the same way. Only your
+device downloads: the Typeset.page server never fetches an address.
 
 **What happens to your note.** It is processed in memory and discarded as soon as
 the document is returned. It is not stored, not logged and not used for anything
@@ -71,10 +117,13 @@ for you or your device. These records are deleted automatically after 90 days.
 **No telemetry in the plugin.** The plugin itself collects nothing: no analytics,
 no usage tracking, no device or installation identifier.
 
-**Requests.** The request commands only open a page on GitHub in your browser.
-**Report a problem** fills in the plugin version, the Obsidian version and your
-system (Windows, macOS, Linux, iOS or Android) so you don't have to look them up.
-Nothing is sent until you post the form, and you can edit or clear that field first.
+**Requests.** The request commands and the settings button only open a page on
+GitHub in your browser; the plugin itself sends nothing. **Report a problem** fills
+in the plugin version, the Obsidian version and your system (Windows, macOS, Linux,
+iOS or Android) so you don't have to look them up. Those three go in the page's
+address, so GitHub sees them when the page opens; nothing from your vault goes with
+them. Nothing is posted until you submit the form, and you can edit or clear that
+field first.
 
 If you'd rather your notes never leave your device, don't use this plugin.
 
