@@ -33,6 +33,13 @@ directly.
   math and Mermaid charts (bar, line and pie).
 - Fixes common typography on the way out (straight quotes, dashes, double spaces
   and similar) and tells you what it fixed. Your note itself is never changed.
+- Tables set themselves from their content: a column of numbers aligns right, and a
+  last row that starts with Total, Subtotal, Sum or similar is drawn in bold with a
+  rule above it. No syntax needed; `smart_tables: false` in the note's properties
+  turns it off.
+- Large figures, on request: with `compact_numbers: true`, numbers of one million or
+  more are abbreviated (`$24,350,000,000` becomes `$24.4B`; in Portuguese,
+  `R$ 24.000.000.000` becomes `R$ 24 bi`). Off by default.
 - Image files embedded in the note (`![[image.png]]` or `![](image.png)`) go into
   the document, at the size you gave them in Obsidian (`![[image.png|300]]`,
   `![alt|300x200](image.png)`) or else at their own size, never wider than the
@@ -59,7 +66,10 @@ directly.
   be a file from your vault (a path from the vault root, a path relative to the note,
   or a wikilink) or a web address, which the plugin downloads like a web image. A logo
   that can't be found or downloaded doesn't stop the export: the document comes out
-  without it and the plugin tells you.
+  without it and the plugin tells you. The document's accent colour (the cover's rule
+  and the marks of a single-series chart) is taken from the logo, in Word and PDF;
+  `accent_color: "#RRGGBB"` sets one instead, and `accent_color: none` keeps the
+  default.
 - A table of contents, with `toc: true` in the note's properties: the headings down
   to the third level, after the opening (or the cover), then a new page. In the PDF
   each entry links to its heading. In Word it is Word's own table of contents, already
