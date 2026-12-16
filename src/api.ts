@@ -46,6 +46,7 @@ const LINT_LABELS: Record<string, string> = {
   non_breaking_space: "non-breaking spaces",
   accent_normalization: "combining accents",
   repeated_punctuation: "repeated punctuation",
+  compact_numbers: "large numbers abbreviated",
 };
 
 /** "Fixed 14 things: 6 double spaces, 3 straight quotes…" (empty if none). */

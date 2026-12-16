@@ -1,10 +1,10 @@
 {
   "id": "typeset-page",
   "name": "Typeset.page",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minAppVersion": "1.4.0",
-  "description": "Export notes to beautifully typeset Word and PDF documents. Early and free: ask for a template, a feature or a fix, and we'll build it.",
+  "description": "Export notes to beautifully typeset Word, PDF and Google Docs documents. Early and free: ask for a template, a feature or a fix, and we'll build it.",
   "author": "Felipe Ruiz",
-  "authorUrl": "https://typeset.page",
+  "authorUrl": "https://typeset.page/markdown",
   "isDesktopOnly": false
 }

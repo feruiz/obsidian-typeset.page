@@ -56,7 +56,7 @@ const LEADING_SPACE = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\
  * leading whitespace, a `---` line, then everything up to the next line that
  * starts with `---`. `null` when there is none.
  */
-function frontmatterRange(markdown: string): { start: number; end: number } | null {
+export function frontmatterRange(markdown: string): { start: number; end: number } | null {
   const lead = LEADING_SPACE.exec(markdown)?.[0].length ?? 0;
   if (!markdown.startsWith("---", lead)) return null;
   const firstNewline = markdown.indexOf("\n", lead);
