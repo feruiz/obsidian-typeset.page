@@ -1,6 +1,6 @@
 # Typeset.page
 
-Turn Obsidian notes into well-typeset Word (`.docx`) and PDF documents.
+Turn Obsidian notes into well-typeset Word (`.docx`), PDF and Google Docs documents.
 Product page: https://typeset.page
 
 ## Early days: ask for what you need
@@ -22,12 +22,25 @@ They open the right form on GitHub in your browser. You can also
 [open a request on GitHub](https://github.com/feruiz/obsidian-typeset.page/issues/new/choose)
 directly.
 
+## For AI agents
+
+If you also work with an AI agent (Claude Code, Codex and others), install the
+Typeset.page skill so it can make Word and PDF files too, with the same look:
+`npx skills add feruiz/typeset-page-skill`.
+
 ## What it does
 
 - Commands: **Export current note** (in your default format), **Export as DOCX**,
-  **Export as PDF** and **Export with options...**.
-- Right-click menu of Markdown files: **Export as DOCX**, **Export as PDF** and
-  **Export with options...**.
+  **Export as PDF**, **Export to Google Docs** and **Export with options...**.
+- Right-click menu of Markdown files: **Export as DOCX**, **Export as PDF**,
+  **Export to Google Docs** and **Export with options...**.
+- **Google Docs** (requires a Google account): the note becomes a Google Doc in your
+  Google Drive, in a folder named Typeset.page, and opens in your browser. It keeps the
+  same look, and Google Docs' own heading styles carry it, so what you type next matches.
+  The first time in a session, you sign in to Google in your browser. The contents page
+  lists the headings as links, without page numbers, and two-sided margins are not
+  mirrored, because Google Docs has neither. Each export makes a new document.
+  **Disconnect Google account** withdraws the access.
 - Typesets headings with real Word styles (so the navigation pane and automatic
   table of contents work), tables, quotes, callouts, syntax-highlighted code, LaTeX
   math and Mermaid charts (bar, line and pie).
@@ -112,6 +125,16 @@ the note, as it does with image files from your vault. Only images the note disp
 are downloaded: an address inside a code block or a comment is not. A logo given by web
 address in the note's properties (`logo: https://…`) is downloaded the same way. Only your
 device downloads: the Typeset.page server never fetches an address.
+
+**Exporting to Google Docs.** Only when you choose Google Docs: the plugin opens Google's
+sign-in in your browser and asks for Google's narrowest Drive permission (`drive.file`),
+which lets Typeset.page see and change only the files it creates. Google sends the answer
+to `https://typeset.page/google-auth`, in the part of the address browsers never send to a
+server, and that page opens Obsidian with it. The plugin then sends the document the API
+built straight to your Google Drive (`googleapis.com`), into a folder named Typeset.page,
+where Google turns it into a Google Doc, and opens it in your browser. The access is kept
+in memory only, never written to your vault, and stops working within an hour or when
+Obsidian closes. "Disconnect Google account" withdraws it.
 
 **What happens to your note.** It is processed in memory and discarded as soon as
 the document is returned. It is not stored, not logged and not used for anything

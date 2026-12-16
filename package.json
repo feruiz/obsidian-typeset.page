@@ -1,7 +1,7 @@
 {
   "name": "obsidian-typeset-page",
-  "version": "0.1.4",
-  "description": "Export notes to beautifully typeset Word and PDF documents. Early and free: ask for a template, a feature or a fix, and we'll build it.",
+  "version": "0.1.5",
+  "description": "Export notes to beautifully typeset Word, PDF and Google Docs documents. Early and free: ask for a template, a feature or a fix, and we'll build it.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
