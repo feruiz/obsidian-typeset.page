@@ -1,5 +1,18 @@
-import { Menu, MenuItem, Notice, Plugin, Platform, TAbstractFile, TFile, TFolder, Modal, App, Setting, apiVersion, normalizePath, getLinkpath, requireApiVersion, arrayBufferToBase64, requestUrl } from "obsidian";
-import { convert, ConvertError, lintSummary } from "./api";
+import { Menu, MenuItem, Notice, Plugin, Platform, TAbstractFile, TFile, TFolder, Modal, App, Setting, apiVersion, normalizePath, getLinkpath, requireApiVersion, arrayBufferToBase64, requestUrl, type ObsidianProtocolData } from "obsidian";
+import { convert, ConvertError, lintSummary, type LintReport } from "./api";
+import {
+  authErrorMessage,
+  createGoogleDoc,
+  GoogleAuthError,
+  googleAuthUrl,
+  GoogleDocsError,
+  newAuthState,
+  OBSIDIAN_AUTH_ACTION,
+  parseAuthAnswer,
+  type AuthAnswer,
+  type GoogleToken,
+  type Http,
+} from "./gdocs";
 import { REQUEST_CHOOSER_URL, requestFormUrl, type RequestKind } from "./feedback";
 import { embedAltText, isImageExtension, mimeForExtension, parseMarkdownImageDest } from "./images";
 import { EmbeddedImage, imagesTooLargeMessage } from "./limits";
@@ -63,6 +76,36 @@ async function requestImageBytes(url: string): Promise<ArrayBuffer> {
   return response.arrayBuffer;
 }
 
+/**
+ * Google's API through `requestUrl`, which works on mobile and isn't held to
+ * the browser's cross-site rules.
+ */
+const googleHttp: Http = async (request) => {
+  const { "Content-Type": contentType, ...headers } = request.headers;
+  const response = await requestUrl({
+    url: request.url,
+    method: request.method,
+    headers,
+    contentType,
+    body: request.body,
+    throw: false,
+  });
+  return { status: response.status, text: response.text };
+};
+
+/** How long an export waits for the Google sign-in in the browser. */
+const GOOGLE_SIGN_IN_WAIT_MS = 5 * 60_000;
+
+/** `n` random bytes as hex. */
+function randomHex(n: number): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The notice an export shows while it works. */
+function exportingLabel(format: string): string {
+  return format === "gdocs" ? "Exporting to Google Docs..." : `Exporting as ${format.toUpperCase()}...`;
+}
+
 /** `Report.docx` → `Report (2).docx`. */
 function withCopyNumber(name: string, n: number): string {
   const dot = name.lastIndexOf(".");
@@ -77,6 +120,13 @@ export default class DocFormatterPlugin extends Plugin {
   private exportedMtimes: Record<string, number> = {};
   /** Notes with an export running (ignore a second click). */
   private exporting = new Set<string>();
+  /**
+   * The Google access token, in memory only: never written to the vault or the
+   * device, gone when Obsidian closes, and valid for an hour at most.
+   */
+  private googleToken: GoogleToken | null = null;
+  /** The Google sign-in this device is waiting for, matched by its state. */
+  private pendingGoogleSignIn: { state: string; resolve: (answer: AuthAnswer | null) => void } | null = null;
 
   async onload() {
     const stored = ((await this.loadData()) as Record<string, unknown> | null) || {};
@@ -119,6 +169,27 @@ export default class DocFormatterPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "export-gdocs",
+      name: "Export to Google Docs",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) void this.exportFile(file, { format: "gdocs" });
+        return true;
+      },
+    });
+
+    this.addCommand({
+      id: "disconnect-google",
+      name: "Disconnect Google account",
+      callback: () => void this.disconnectGoogle(),
+    });
+
+    // The Google sign-in comes back as obsidian://typeset-page-google?…,
+    // handed on by typeset.page/google-auth.
+    this.registerObsidianProtocolHandler(OBSIDIAN_AUTH_ACTION, (params) => this.onGoogleSignIn(params));
+
+    this.addCommand({
       id: "export-with-options",
       name: "Export with options...",
       checkCallback: (checking) => {
@@ -156,6 +227,13 @@ export default class DocFormatterPlugin extends Plugin {
             .setTitle("Export as PDF")
             .setIcon("file-output")
             .onClick(() => this.exportFile(file, { format: "pdf" }));
+        });
+
+        menu.addItem((item: MenuItem) => {
+          item
+            .setTitle("Export to Google Docs")
+            .setIcon("file-output")
+            .onClick(() => this.exportFile(file, { format: "gdocs" }));
         });
 
         menu.addItem((item: MenuItem) => {
@@ -236,9 +314,15 @@ export default class DocFormatterPlugin extends Plugin {
 
     const format = overrides?.format || this.settings.format;
 
-    const notice = new Notice(`Exporting as ${format.toUpperCase()}...`, 0);
+    const notice = new Notice(exportingLabel(format), 0);
 
     try {
+      // Sign in before the work, so a cancelled sign-in costs nothing.
+      if (format === "gdocs") {
+        notice.setMessage("Sign in to Google in your browser to continue...");
+        await this.googleAccessToken();
+        notice.setMessage(exportingLabel(format));
+      }
       const source = await this.app.vault.read(file);
       // The logo first: it opens the document and takes its share of the
       // image limit before the web images fill what is left.
@@ -267,6 +351,15 @@ export default class DocFormatterPlugin extends Plugin {
         format,
         codeTheme: this.settings.codeTheme,
       });
+
+      if (format === "gdocs") {
+        const url = await this.sendToGoogleDocs(result.data, file.basename);
+        notice.hide();
+        window.open(url);
+        new Notice(`Opened in Google Docs: ${file.basename}`);
+        this.reportExtras(result.lint, web.failed, logo.failed);
+        return;
+      }
 
       // A note at the vault root has parent path "/": treat it as "".
       const dir = vaultDir(this.settings.outputDir || file.parent?.path || "");
@@ -316,17 +409,7 @@ export default class DocFormatterPlugin extends Plugin {
 
       notice.hide();
       new Notice(`Exported: ${savedName}`);
-      const summary = lintSummary(result.lint);
-      if (summary) {
-        new Notice(`✓ ${summary}`, 8000);
-      }
-      const failed = downloadFailureSummary(web.failed);
-      if (failed) {
-        new Notice(failed, 8000);
-      }
-      if (logo.failed !== null) {
-        new Notice(logoFailureMessage(logo.failed), 8000);
-      }
+      this.reportExtras(result.lint, web.failed, logo.failed);
     } catch (error) {
       notice.hide();
       const msg = error instanceof Error ? error.message : "Unknown error";
@@ -335,6 +418,99 @@ export default class DocFormatterPlugin extends Plugin {
       new Notice(`Export failed: ${msg}`, withCode ? 20_000 : undefined);
       console.error("Typeset.page export error:", error);
     }
+  }
+
+  /** What the export fixed, and the images and logo it couldn't bring. */
+  private reportExtras(lint: LintReport | null, failedImages: number, failedLogo: string | null) {
+    const summary = lintSummary(lint);
+    if (summary) {
+      new Notice(`✓ ${summary}`, 8000);
+    }
+    const failed = downloadFailureSummary(failedImages);
+    if (failed) {
+      new Notice(failed, 8000);
+    }
+    if (failedLogo !== null) {
+      new Notice(logoFailureMessage(failedLogo), 8000);
+    }
+  }
+
+  // --- Google Docs ---
+
+  /**
+   * A Google access token: the one from this session while it lasts, or a new
+   * sign-in in the browser. Google sends the answer to typeset.page/google-auth,
+   * which opens Obsidian with it (onGoogleSignIn).
+   */
+  private async googleAccessToken(): Promise<string> {
+    if (this.googleToken && this.googleToken.expiresAt > Date.now()) {
+      return this.googleToken.accessToken;
+    }
+    this.googleToken = null;
+    const state = newAuthState("obsidian", crypto.getRandomValues(new Uint8Array(16)));
+    // A newer sign-in replaces one still waiting.
+    this.pendingGoogleSignIn?.resolve(null);
+    const answer = await new Promise<AuthAnswer | null>((resolve) => {
+      this.pendingGoogleSignIn = { state, resolve };
+      window.setTimeout(() => {
+        if (this.pendingGoogleSignIn?.state === state) {
+          this.pendingGoogleSignIn = null;
+          resolve(null);
+        }
+      }, GOOGLE_SIGN_IN_WAIT_MS);
+      window.open(googleAuthUrl(state));
+    });
+    if (!answer) throw new GoogleDocsError("Google sign-in did not finish. Try the export again.");
+    if (!answer.ok) throw new GoogleDocsError(authErrorMessage(answer.error));
+    this.googleToken = answer.token;
+    return answer.token.accessToken;
+  }
+
+  /** The sign-in answer from typeset.page/google-auth. Anything we didn't ask for is ignored. */
+  private onGoogleSignIn(params: ObsidianProtocolData) {
+    const pending = this.pendingGoogleSignIn;
+    const fields: Record<string, string> = {};
+    for (const [key, value] of Object.entries(params)) {
+      if (typeof value === "string") fields[key] = value;
+    }
+    const answer = parseAuthAnswer(fields, Date.now());
+    if (!pending || !answer || answer.state !== pending.state) return;
+    this.pendingGoogleSignIn = null;
+    pending.resolve(answer);
+  }
+
+  /** Creates the Google Doc; signs in once more if Google refused the token. */
+  private async sendToGoogleDocs(docx: ArrayBuffer, name: string): Promise<string> {
+    try {
+      return await createGoogleDoc(googleHttp, await this.googleAccessToken(), docx, name, randomHex(16));
+    } catch (error) {
+      if (!(error instanceof GoogleAuthError)) throw error;
+      this.googleToken = null;
+      return await createGoogleDoc(googleHttp, await this.googleAccessToken(), docx, name, randomHex(16));
+    }
+  }
+
+  /** Forgets the token and asks Google to withdraw this app's access. */
+  async disconnectGoogle() {
+    const token = this.googleToken?.accessToken;
+    this.googleToken = null;
+    if (token) {
+      try {
+        await requestUrl({
+          url: `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`,
+          method: "POST",
+          contentType: "application/x-www-form-urlencoded",
+          throw: false,
+        });
+      } catch {
+        // Offline: the token still expires within the hour.
+      }
+    }
+    new Notice(
+      token
+        ? "Google account disconnected."
+        : "Not signed in to Google in this session. To remove access completely, open your Google Account's third-party connections."
+    );
   }
 
   /**
@@ -529,6 +705,7 @@ class ExportModal extends Modal {
         dropdown
           .addOption("docx", "DOCX")
           .addOption("pdf", "PDF")
+          .addOption("gdocs", "Google Docs")
           .setValue(this.format)
           .onChange((value) => {
             this.format = value;

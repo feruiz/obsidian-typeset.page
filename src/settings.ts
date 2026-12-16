@@ -39,7 +39,7 @@ export function hasLegacyData(stored: Record<string, unknown>): boolean {
   return LEGACY_KEYS.some((key) => key in stored);
 }
 
-const FORMAT_OPTIONS: Record<string, string> = { docx: "DOCX (Word)", pdf: "PDF" };
+const FORMAT_OPTIONS: Record<string, string> = { docx: "DOCX (Word)", pdf: "PDF", gdocs: "Google Docs" };
 
 const CODE_THEME_OPTIONS: Record<string, string> = {
   dracula: "Dracula — dark",
